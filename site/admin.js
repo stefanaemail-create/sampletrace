@@ -1,0 +1,161 @@
+/* Sample Trace – admin area (orders, kits and labels, vouchers, customers, settings, go live). The sales dashboard is in dash.js. */
+let AD={K:[],O:[],R:[],V:[],C:[],S:[],INV:[],P:null},ATAB='dash',ordTab='todo',KF={ch:'all',st:'all',q:''},SEL=new Set(),VSEL=new Set(),CUQ='',CUV=null;
+let GEN={ch:'amazon',size:1,qty:21},VG={mode:'batch',percent:10,qty:10,custom:'',max:'',exp:'',label:''},GL={st:null,txt:'',busy:false},SAVEMSG='';
+const ATABS=[['dash','Sales dashboard'],['orders','Orders'],['kits','Kits and labels'],['vouchers','Vouchers'],['customers','Customers'],['team','Team and users'],['settings','Settings']];
+const KCOLS='code,channel,size,status,owner_id,buyer_email,order_id,created_at,distributed_at,registered_at,paid_at,amount_pence';
+
+async function loadAdmin(){
+ const[K,o,r,v,c,s,tl,gp,inv]=await Promise.all([
+  fetchAll(()=>sb.from('kits').select(KCOLS).order('created_at',{ascending:false}).order('code')),
+  sb.from('orders').select('*').in('status',['paid','dispatched']).order('created_at',{ascending:false}),
+  sb.from('voucher_redemptions').select('code,order_id,discount_pence,at').order('at',{ascending:false}),
+  sb.from('vouchers').select('*').order('created_at',{ascending:false}),
+  sb.rpc('admin_customers'),sb.from('staff').select('email,role').order('email'),sb.rpc('lab_timeline'),sb.rpc('golive_preview'),sb.from('staff_invites').select('email,role,created_at').order('created_at')]);
+ AD.K=K;AD.O=o.data||[];AD.R=r.data||[];AD.V=v.data||[];AD.C=c.data||[];AD.S=s.data||[];TL=tl.data||[];AD.P=gp.data||null;AD.INV=inv.data||[];
+ const err=[o,r,v,c,s,tl].find(x=>x.error);if(err)toast('Some data did not load: '+err.error.message);
+ buildEV()}
+
+function admin(){
+ const todo=AD.O.filter(o=>o.status==='paid').length;
+ return `<h2>Admin</h2><div class="tabs" role="tablist">${ATABS.map(([k,l])=>`<button class="tab ${ATAB===k?'on':''}" role="tab" aria-selected="${ATAB===k}" onclick="ATAB=${A(k)};render();window.scrollTo(0,0)">${l}${k==='orders'&&todo?` <span class="tag warn">${todo}</span>`:''}</button>`).join('')}</div>`+
+  ({dash:dashboard,orders:ordersTab,kits:kitsTab,vouchers:vouchersTab,customers:customersTab,team:teamTab,settings:settingsTab})[ATAB]()}
+
+/* ---------- helpers ---------- */
+const csvCell=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+function downloadCsv(name,rows){if(!rows.length)return toast('Nothing to export');const h=Object.keys(rows[0]);const t=[h.join(','),...rows.map(r=>h.map(k=>csvCell(r[k])).join(','))].join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download=name+'-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const iso=t=>t?fmtD(t):'';
+const addrOf=o=>[o.line1,o.line2,o.town,o.postcode].filter(Boolean).map(esc).join('<br>');
+const itemsOf=o=>(o.lines||[]).map(l=>`${l.qty} × ${l.size}-sample kit`).join(', ');
+
+/* ---------- orders ---------- */
+function ordersTab(){
+ const L=AD.O.filter(o=>ordTab==='all'||(ordTab==='todo'&&o.status==='paid')||(ordTab==='sent'&&o.status==='dispatched'));
+ return `<div class="chips" style="margin-bottom:14px">${[['todo','To dispatch'],['sent','Dispatched'],['all','All']].map(([k,l])=>`<button class="chip ${ordTab===k?'on':''}" aria-pressed="${ordTab===k}" onclick="ordTab=${A(k)};render()">${l}</button>`).join('')}</div>
+ ${L.length?L.map(orderAdmin).join(''):'<div class="panel"><p class="empty">No orders in this view.</p></div>'}`}
+function orderAdmin(o){
+ const paid=o.status==='paid',codes=AD.K.filter(k=>k.order_id===o.id).map(k=>k.code);
+ return `<div class="order"><h3>${esc(o.ref)} <span class="tag ${paid?'warn':'ready'}">${paid?'To dispatch':'Dispatched '+iso(o.dispatched_at)}</span></h3>
+ <dl class="kv"><dt>Customer</dt><dd>${esc(o.full_name)} · ${esc(o.email)} · ${esc(o.phone)}</dd><dt>Deliver to</dt><dd>${addrOf(o)}</dd><dt>Items</dt><dd>${esc(itemsOf(o))}</dd>
+ <dt>Paid</dt><dd>${iso(o.paid_at)} · ${gbp(o.total_pence)}${o.discount_pence?` (voucher ${esc(o.voucher_code)} −${gbp(o.discount_pence)})`:''}${o.shipping_pence?` incl. ${gbp(o.shipping_pence)} delivery`:''}</dd>
+ <dt>Kit codes</dt><dd class="code">${codes.length?codes.map(esc).join(', '):'–'}</dd></dl>
+ <div class="row">${codes.length?`<button class="s" onclick="printing={type:'labels',codes:${A(codes.join(','))}.split(',')};render();window.scrollTo(0,0)">Print label${codes.length>1?'s':''}</button>`:''}
+ ${paid?`<button class="p" style="margin:0" onclick="dispatchOrder(${A(o.id)})">Mark dispatched and email customer</button>`:`<button class="s" onclick="resendDispatch(${A(o.id)})">Resend dispatch email</button>`}</div>
+ ${paid?'<p class="hint">The kit codes were created automatically when the customer paid. Print the labels, stick them on the kits, then mark the order dispatched.</p>':''}</div>`}
+async function dispatchOrder(id){
+ if(!await rpc('admin_dispatch_order',{p_order:id}))return;
+ const r=await fnCall({action:'dispatch',order_id:id});toast(r.error?'Marked as dispatched, but the email failed: '+r.error:'Dispatched. The customer has been emailed.');await load()}
+async function resendDispatch(id){const r=await fnCall({action:'dispatch',order_id:id});toast(r.error?'Email failed: '+r.error:'Dispatch email sent again.')}
+
+/* ---------- kits and labels ---------- */
+function kitsTab(){
+ const L=AD.K.filter(k=>(KF.ch==='all'||k.channel===KF.ch)&&(KF.st==='all'||(KF.st==='undist'?!k.distributed_at:KF.st==='nodist'?false:k.status===KF.st))&&(!KF.q||k.code.includes(KF.q.toUpperCase().replace(/\s/g,''))||(k.buyer_email||'').toLowerCase().includes(KF.q.toLowerCase())));
+ const shown=L.slice(0,200),selN=SEL.size;
+ const GT=[['amazon','Amazon','Amazon takes the payment. Customers register the kit without paying.'],['web','Website','Pre-print these as stock. Website orders are filled from them, oldest first.'],['shop','B&Q','B&Q takes the payment. Customers register the kit without paying.'],['free','Free kits (agencies / other)','Given away free. The customer pays when they register the kit.']];
+ const gt=GT.find(g=>g[0]===GEN.ch)||GT[0],stock=[1,2,3,4,5].map(s=>AD.K.filter(k=>k.channel==='web'&&k.status==='unsold'&&!k.order_id&&!k.buyer_email&&k.size===s).length);
+ return `<div class="panel"><h2>Generate codes</h2><div class="tabs" role="tablist">${GT.map(([k,l])=>`<button class="tab ${GEN.ch===k?'on':''}" role="tab" aria-selected="${GEN.ch===k}" onclick="GEN.ch=${A(k)};render()">${l}</button>`).join('')}</div>
+ <p class="sub">${gt[2]}</p>${GEN.ch==='web'?`<p class="hint">Website kits in stock (unsold, not yet used for an order): ${stock.map((n,i)=>(i+1)+'-sample: <b>'+n+'</b>').join(' · ')}</p>`:''}
+ <div class="row"><label>Samples per kit <select id="gsz" onchange="GEN.size=+this.value">${[1,2,3,4,5].map(s=>`<option ${GEN.size===s?'selected':''}>${s}</option>`).join('')}</select></label>
+ <label>How many <input id="gqty" type="number" min="1" max="2000" value="${GEN.qty}" style="width:100px" onchange="GEN.qty=+this.value"></label></div>
+ <button class="p" onclick="genCodes()">Generate ${esc(gt[1])} codes and print labels</button><p class="hint">Labels print 21 to an A4 sheet (63.5 × 38.1 mm). Large batches take a moment to prepare.</p></div>
+ <div class="panel"><h2>Kits (${L.length})</h2><div class="filters"><div class="row"><label>Channel <select onchange="KF.ch=this.value;render()">${[['all','All'],['amazon','Amazon'],['web','Website'],['shop','B&Q'],['free','Free kits']].map(([k,l])=>`<option value="${k}" ${KF.ch===k?'selected':''}>${l}</option>`).join('')}</select></label>
+ <label>Status <select onchange="KF.st=this.value;render()">${[['all','All'],['undist','Not yet distributed'],['unsold','Not registered'],['awaiting_payment','Awaiting payment'],['registered','Registered'],['received','Received at lab'],['analysis','In analysis'],['ready','Results ready']].map(([k,l])=>`<option value="${k}" ${KF.st===k?'selected':''}>${l}</option>`).join('')}</select></label>
+ <label>Search <input id="kq" value="${esc(KF.q)}" placeholder="Code or email" style="width:200px" onchange="KF.q=this.value;render()"></label></div></div>
+ <div class="row" style="margin-bottom:10px"><button class="s" onclick="selShown()">Select shown</button><button class="s" onclick="SEL.clear();render()">Clear (${selN})</button><button class="p" style="margin:0" ${selN?'':'disabled'} onclick="printLabels()">Print ${selN} label${selN===1?'':'s'}</button><button class="s" ${selN?'':'disabled'} onclick="markDist()">Mark selected as distributed</button></div>
+ <div class="scroll"><table><tr><th></th><th>Code</th><th>Channel</th><th>Samples</th><th>Status</th><th>Distributed</th><th>Customer</th></tr>${shown.map(k=>`<tr><td><input type="checkbox" aria-label="Select ${esc(k.code)}" ${SEL.has(k.code)?'checked':''} onchange="togSel(${A(k.code)},this.checked)"></td><td class="code">${esc(k.code)}</td><td>${CHN[k.channel]}</td><td>${k.size}</td><td>${tag(k)}</td><td>${iso(k.distributed_at)||'–'}</td><td>${esc(k.buyer_email||'')}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">No kits match.</td></tr>'}</table></div>
+ ${L.length>shown.length?`<p class="hint">Showing the newest 200 of ${L.length}. Use the filters or search to narrow down, or export all kits from Settings.</p>`:''}</div>`}
+function togSel(c,on){on?SEL.add(c):SEL.delete(c);const b=document.querySelectorAll('.panel .row button.p');render()}
+function selShown(){AD.K.filter(k=>(KF.ch==='all'||k.channel===KF.ch)&&(KF.st==='all'||(KF.st==='undist'?!k.distributed_at:k.status===KF.st))&&(!KF.q||k.code.includes(KF.q.toUpperCase().replace(/\s/g,''))||(k.buyer_email||'').toLowerCase().includes(KF.q.toLowerCase()))).slice(0,200).forEach(k=>SEL.add(k.code));render()}
+async function genCodes(){
+ GEN.qty=Math.max(1,Math.min(2000,+($('#gqty').value)||1));const r=await rpc('generate_codes',{p_channel:GEN.ch,p_size:GEN.size,p_qty:GEN.qty});if(!r)return;
+ const codes=r.d.map(x=>typeof x==='string'?x:Object.values(x)[0]);await load();SEL=new Set(codes);printing={type:'labels',codes};render();window.scrollTo(0,0)}
+function printLabels(){printing={type:'labels',codes:[...SEL]};render();window.scrollTo(0,0)}
+async function markDist(){const r=await rpc('mark_distributed',{p_codes:[...SEL]});if(r){toast(r.d+' kit(s) marked as distributed');await load()}}
+
+/* ---------- print sheets ---------- */
+function sheet(){
+ const p=printing,u=p.type==='labels'?`https://${SITE}/?code=`:`https://${SITE}/?voucher=`;
+ const back=`<div class="noprint panel"><div class="row"><button class="s" onclick="printing=null;render()">Back</button><button class="p" style="margin:0" onclick="window.print()">Print</button><span class="hint" style="margin:0">${p.codes.length} ${p.type==='labels'?'label':'voucher'}${p.codes.length===1?'':'s'}. In the print window choose A4, scale 100% and no headers or footers.</span></div>
+ <p class="hint">Scan test: <a href="${esc(u+(p.codes[0]||''))}" target="_blank" rel="noopener">${esc(u+(p.codes[0]||''))}</a></p></div>`;
+ if(p.type==='labels')return back+`<div class="sheet">${p.codes.map(c=>`<div class="lbl"><div class="qr" data-u="${esc(u+c)}"></div><div class="lt"><img src="logo-print.png" alt=""><b>Scan to register</b><span class="lc">${esc(c)}</span><span>No camera? Go to ${SITE}, choose “Register it” and type the code.</span></div></div>`).join('')}</div>`;
+ const info=Object.fromEntries(AD.V.map(v=>[v.code,v]));
+ return back+`<div class="vsheet">${p.codes.map(c=>{const v=info[c]||{};return `<div class="vcard"><div class="qr" data-u="${esc(u+c)}"></div><div class="vt"><img src="logo-print.png" alt=""><span class="big">${esc(v.percent||'')}% off</span><span>your next Sample Trace test kit</span><span class="vc">${esc(c)}</span><span>Scan, or enter this code at checkout on ${SITE}.${v.expires_at?' Valid until '+iso(v.expires_at)+'.':''}</span></div></div>`}).join('')}</div>`}
+
+/* ---------- vouchers ---------- */
+function vouchersTab(){
+ const live=v=>v.active&&!(v.expires_at&&new Date(v.expires_at)<new Date())&&!(v.max_uses&&v.used_count>=v.max_uses),selN=VSEL.size;
+ return `<div class="panel"><h2>Create vouchers</h2><div class="chips" style="margin-bottom:6px"><button class="chip ${VG.mode==='batch'?'on':''}" onclick="vRead();VG.mode='batch';render()">Batch of single-use codes</button><button class="chip ${VG.mode==='custom'?'on':''}" onclick="vRead();VG.mode='custom';render()">One shared code</button></div>
+ <div class="two"><div><label for="vp">Percent off</label><input id="vp" type="number" min="1" max="100" value="${VG.percent}"></div>
+ ${VG.mode==='batch'?`<div><label for="vq">How many codes</label><input id="vq" type="number" min="1" max="500" value="${VG.qty}"></div>`:`<div><label for="vc">Code (letters and numbers)</label><input id="vc" value="${esc(VG.custom)}" placeholder="e.g. WELCOME15" style="text-transform:uppercase"></div>`}</div>
+ <div class="two">${VG.mode==='custom'?`<div><label for="vm">Maximum uses (leave empty for unlimited)</label><input id="vm" type="number" min="1" value="${esc(VG.max)}"></div>`:''}<div><label for="ve">Expires at the end of (optional)</label><input id="ve" type="date" value="${esc(VG.exp)}"></div><div><label for="vl">Campaign note (for you)</label><input id="vl" value="${esc(VG.label)}" placeholder="e.g. Customer thank-you"></div></div>
+ <button class="p" onclick="makeVouchers()">Create</button></div>
+ <div class="panel"><h2>Vouchers (${AD.V.length})</h2><div class="row" style="margin-bottom:10px"><button class="s" onclick="AD.V.slice(0,200).forEach(v=>VSEL.add(v.code));render()">Select shown</button><button class="s" onclick="VSEL.clear();render()">Clear (${selN})</button><button class="p" style="margin:0" ${selN?'':'disabled'} onclick="printing={type:'vouchers',codes:[...VSEL]};render();window.scrollTo(0,0)">Print ${selN} voucher${selN===1?'':'s'}</button></div>
+ <div class="scroll"><table><tr><th></th><th>Code</th><th>Off</th><th>Used</th><th>Expires</th><th>Note</th><th>Status</th><th></th></tr>${AD.V.slice(0,200).map(v=>`<tr><td><input type="checkbox" aria-label="Select ${esc(v.code)}" ${VSEL.has(v.code)?'checked':''} onchange="this.checked?VSEL.add(${A(v.code)}):VSEL.delete(${A(v.code)});render()"></td><td class="code">${esc(v.code)}</td><td>${v.percent}%</td><td>${v.used_count}${v.max_uses?' of '+v.max_uses:''}</td><td>${iso(v.expires_at)||'–'}</td><td>${esc(v.label||'')}</td><td>${live(v)?'<span class="tag ready">Active</span>':'<span class="tag">Inactive</span>'}</td><td><button class="s" onclick="setVoucher(${A(v.code)},${!v.active})">${v.active?'Deactivate':'Activate'}</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">No vouchers yet.</td></tr>'}</table></div></div>`}
+function vRead(){const g=id=>document.getElementById(id);if(g('vp'))VG.percent=+g('vp').value;if(g('vq'))VG.qty=+g('vq').value;if(g('vc'))VG.custom=g('vc').value;if(g('vm'))VG.max=g('vm').value;if(g('ve'))VG.exp=g('ve').value;if(g('vl'))VG.label=g('vl').value}
+async function makeVouchers(){vRead();const b=VG.mode==='batch';
+ const r=await rpc('create_vouchers',{p_percent:VG.percent,p_qty:b?VG.qty:1,p_custom:b?null:VG.custom,p_max_uses:b?1:(VG.max?+VG.max:null),p_expires:VG.exp||null,p_label:VG.label||null});if(!r)return;
+ const codes=r.d.map(x=>typeof x==='string'?x:Object.values(x)[0]);await load();VSEL=new Set(codes);toast(codes.length+' voucher(s) created. Select them and press Print to make cards.')}
+async function setVoucher(c,on){if(await rpc('set_voucher_active',{p_code:c,p_active:on})){await load()}}
+
+/* ---------- customers ---------- */
+function customersTab(){
+ const q=CUQ.toLowerCase(),L=AD.C.filter(c=>!q||(c.email||'').toLowerCase().includes(q)||(c.full_name||'').toLowerCase().includes(q)||(c.phone||'').includes(q)),u=CUV&&AD.C.find(c=>c.user_id===CUV);
+ if(u){const ks=AD.K.filter(k=>k.owner_id===u.user_id),os=AD.O.filter(o=>o.user_id===u.user_id);
+  return `<div class="panel"><button class="s" onclick="CUV=null;render()">Back to customers</button><h2 style="margin-top:12px">${esc(u.full_name||u.email)}</h2><p class="sub">${esc(u.email)} · ${esc(u.phone||'no phone')}</p>
+  <h3>Kits (${ks.length})</h3><div class="scroll"><table><tr><th>Code</th><th>Channel</th><th>Samples</th><th>Status</th><th>Registered</th><th class="n">Paid</th></tr>${ks.map(k=>`<tr><td class="code">${esc(k.code)}</td><td>${CHN[k.channel]}</td><td>${k.size}</td><td>${tag(k)}</td><td>${iso(k.registered_at)}</td><td class="n">${k.amount_pence?gbp(k.amount_pence):'–'}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No registered kits.</td></tr>'}</table></div>
+  <h3 style="margin-top:14px">Website orders (${os.length})</h3><div class="scroll"><table><tr><th>Order</th><th>Date</th><th>Items</th><th>Status</th><th class="n">Total</th></tr>${os.map(o=>`<tr><td>${esc(o.ref)}</td><td>${iso(o.created_at)}</td><td>${esc(itemsOf(o))}</td><td>${o.status==='paid'?'To dispatch':'Dispatched'}</td><td class="n">${gbp(o.total_pence)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No website orders.</td></tr>'}</table></div></div>`}
+ return `<div class="panel"><h2>Customers (${AD.C.length})</h2><div class="row" style="margin-bottom:10px"><input id="cq" placeholder="Search name, email or phone" value="${esc(CUQ)}" style="max-width:320px" onchange="CUQ=this.value;render()"><button class="s" onclick="exportCustomers()">Download CSV</button></div>
+ <div class="scroll"><table><tr><th>Name</th><th>Email</th><th>Phone</th><th class="n">Kits</th><th class="n">Results ready</th><th class="n">Paid</th><th></th></tr>${L.slice(0,300).map(c=>`<tr><td>${esc(c.full_name||'–')}</td><td>${esc(c.email)}</td><td>${esc(c.phone||'')}</td><td class="n">${c.kits}</td><td class="n">${c.results_ready}</td><td class="n">${gbp(Number(c.spend_pence))}</td><td><button class="s" onclick="CUV=${A(c.user_id)};render()">History</button></td></tr>`).join('')||'<tr><td colspan="7" class="empty">No customers yet.</td></tr>'}</table></div></div>`}
+async function exportCustomers(){await rpc('log_event',{p_action:'export: customers csv'});downloadCsv('customers',AD.C.map(c=>({Name:c.full_name,Email:c.email,Phone:c.phone,Kits:c.kits,'Results ready':c.results_ready,'Paid (£)':Number(c.spend_pence)/100,'First registered':iso(c.first_registered),'Last registered':iso(c.last_registered)})))}
+
+/* ---------- team and users ---------- */
+function teamTab(){
+ const me=sess.email.toLowerCase();
+ return `<div class="panel"><h2>Add a team member</h2><p class="sub">Enter their email and choose a role. When they sign in on the normal Sign in page with that email, the site recognises them and opens the right area. No separate login is needed.</p>
+ <div class="row"><input id="tm" type="email" class="grow" placeholder="name@example.com" autocomplete="off" onkeydown="if(event.key==='Enter')addStaff()"><select id="tr" style="max-width:200px"><option value="lab">Lab</option><option value="admin">Admin</option></select><button class="p" style="margin:0" onclick="addStaff()">Add</button></div>
+ <p class="hint"><b>Lab</b> sees the lab queue and uploads results. <b>Admin</b> sees everything on this page.</p></div>
+ <div class="panel"><h2>Current team (${AD.S.length})</h2><div class="scroll"><table style="min-width:0"><tr><th>Email</th><th>Role</th><th></th></tr>${AD.S.map(s=>`<tr><td>${esc(s.email)}${s.email.toLowerCase()===me?' <span class="hint">(you)</span>':''}</td><td><span class="tag ${s.role==='admin'?'warn':''}">${esc(s.role)}</span></td><td>${s.email.toLowerCase()===me?'':`<button class="s" onclick="removeStaff(${A(s.email)})">Remove access</button>`}</td></tr>`).join('')}</table></div>
+ ${AD.INV.length?`<h3 style="margin-top:16px">Waiting for first sign-in</h3><div class="scroll"><table style="min-width:0"><tr><th>Email</th><th>Role</th><th></th></tr>${AD.INV.map(s=>`<tr><td>${esc(s.email)}</td><td>${esc(s.role)}</td><td><button class="s" onclick="removeStaff(${A(s.email)})">Cancel</button></td></tr>`).join('')}</table></div>`:''}</div>
+ <div class="panel"><h2>Remove a user account</h2><p class="sub">Deletes a person who has signed in but has no kits or orders, for example a mistyped email. Accounts with kits or orders are kept for your records, and staff must have their access removed first.</p>
+ <div class="row"><input id="du" type="email" class="grow" placeholder="Email of the account to delete" autocomplete="off"><button class="danger" style="margin:0" onclick="deleteUser()">Delete account</button></div></div>`}
+async function addStaff(){const e=$('#tm').value.trim(),r=await rpc('admin_add_staff',{p_email:e,p_role:$('#tr').value});if(!r)return;toast(r.d==='added'?'Added. They already have an account and can use their new access now.':'Invited. Their access starts the first time they sign in with this email.');await loadAdmin();render()}
+async function removeStaff(e){if(!confirm('Remove staff access for '+e+'? They become an ordinary customer account.'))return;const r=await rpc('admin_remove_staff',{p_email:e});if(!r)return;toast('Access removed');await loadAdmin();render()}
+async function deleteUser(){const e=$('#du').value.trim();if(!e)return toast('Enter an email address');if(!confirm('Permanently delete the account '+e+'?'))return;const r=await rpc('admin_delete_user',{p_email:e});if(!r)return;toast(r.d==='deleted'?'Account deleted':'No account with that email');await loadAdmin();render()}
+/* ---------- settings: prices, staff, exports, go live ---------- */
+function settingsTab(){
+ const live=MODE==='live';
+ return `<div class="panel"><h2>Prices</h2><p class="sub">Prices in pounds, as customers pay them. Changes apply to new orders and new shop registrations straight away.</p>
+ <div class="two"><div>${[1,2,3,4,5].map(s=>`<label for="pr${s}">${s}-sample kit (£)</label><input id="pr${s}" type="number" step="0.01" min="1" value="${(PRICE[s]/100).toFixed(2)}">`).join('')}</div><div><label for="psh">Delivery fee per website order (£)</label><input id="psh" type="number" step="0.01" min="0" value="${((SET.shipping_pence||0)/100).toFixed(2)}"><p class="hint">Enter 0 for free delivery.</p></div></div>
+ <button class="p" onclick="savePrices()">Save prices</button> <span class="hint">${esc(SAVEMSG)}</span></div>
+ <div class="panel"><h2>Export your data</h2><p class="sub">Open in Excel or Google Sheets. Every export is logged.</p><div class="row"><button class="p" style="margin:0" onclick="fullXlsx()">Full Excel workbook</button><button class="s" onclick="csvKits()">Kits (CSV)</button><button class="s" onclick="csvOrders()">Orders (CSV)</button><button class="s" onclick="exportCustomers()">Customers (CSV)</button></div>
+ <p class="hint">The workbook has monthly figures, kits, customers, orders, vouchers and the lab timeline. Customer files contain personal data. Keep them secure and delete them when no longer needed.</p></div>
+ <div class="panel"><h2>Go live <span class="badge ${live?'live':'test'}">${live?'LIVE':'TEST MODE'}</span></h2>${live?'<p>The site is live and taking real payments.</p>':goLive()}</div>`}
+async function savePrices(){const p={};for(const s of [1,2,3,4,5]){const v=Math.round(parseFloat($('#pr'+s).value)*100);if(!(v>=100))return toast('Enter a price of £1 or more for each kit');p[s]=v}
+ const sh=Math.round(parseFloat($('#psh').value||'0')*100);if(!(sh>=0))return toast('Enter a delivery fee (0 or more)');
+ if(await rpc('admin_set_prices',{p_prices:p,p_shipping:sh})){SAVEMSG='Saved '+new Date().toLocaleTimeString('en-GB');const s=await sb.rpc('site_settings');if(s.data)SET=s.data;const pr=await sb.from('prices').select('size,pence');(pr.data||[]).forEach(x=>PRICE[x.size]=x.pence);render()}}
+function goLive(){
+ const P=AD.P||{},S=GL.st,ok=S&&S.hasLiveKey&&S.hasLiveWebhook,chk=(b,t)=>`<li>${b===null?'⏳':b?'✅':'❌'} ${t}</li>`;
+ return `<p>Going live clears all test data and switches payments from Stripe’s sandbox to real money. <b>It cannot be undone.</b></p>
+ <p><b>What will be deleted:</b> ${P.kits??'?'} registered or ordered kits (with their samples, results and notes), ${P.orders??'?'} orders, ${P.customers??'?'} customer profiles, ${P.accounts??'?'} test customer accounts, voucher usage and the activity log. Unused kit codes, voucher codes, prices and staff accounts are kept. Uploaded test PDFs stay in storage and can be removed in Supabase.</p>
+ <p><b>Before you go live:</b></p><ul style="list-style:none;padding:0">${chk(S?!!S.hasLiveKey:null,'Stripe live secret key added to Supabase (<code>STRIPE_LIVE_SECRET_KEY</code>)')}${chk(S?!!S.hasLiveWebhook:null,'Stripe live webhook secret added (<code>STRIPE_LIVE_WEBHOOK_SECRET</code>) and a live webhook created for the same address')}${chk(S?!!S.hasEmailKey:null,'Email key added (<code>RESEND_API_KEY</code>) so confirmations send')}</ul>
+ <button class="s" onclick="checkLive()">Check readiness</button>${S&&!ok?'<p class="err">Add the missing items first, then check again.</p>':''}
+ ${ok?`<label for="gl">Type <b>GO LIVE</b> to confirm</label><input id="gl" value="${esc(GL.txt)}" autocomplete="off" oninput="GL.txt=this.value;document.getElementById('glb').disabled=this.value.trim()!=='GO LIVE'"><button id="glb" class="danger" ${GL.txt.trim()==='GO LIVE'?'':'disabled'} onclick="doLive()">Clear test data and go live</button>`:''}`}
+async function checkLive(){const r=await fnCall({action:'status'});if(r.error)return toast(r.error);GL.st=r.data;await loadAdmin();render()}
+async function doLive(){if(GL.busy||GL.txt.trim()!=='GO LIVE')return;GL.busy=true;const r=await rpc('go_live');GL.busy=false;if(!r)return;
+ const s=await sb.rpc('site_settings');if(s.data){MODE=s.data.mode;SET=s.data}GL={st:null,txt:'',busy:false};SEL.clear();VSEL.clear();await load();toast('You are live. Test data has been cleared.')}
+
+async function fullXlsx(){
+ try{await loadLib('vendor/xlsx.min.js')}catch(e){return toast('Excel export is unavailable right now')}
+ await rpc('log_event',{p_action:'export: full workbook'});
+ const wb=XLSX.utils.book_new(),add=(n,r)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(r.length?r:[{}]),n),gm=p=>p/100;
+ const months=new Set();Object.values(EV).forEach(L=>L.forEach(i=>months.add(mk(i.t))));const M=[...months].sort(),cnt=(L,m,f)=>L.filter(i=>mk(i.t)===m&&(!f||f(i)));
+ add('Monthly',M.map(m=>({Month:mLabel(m),'Registered: Amazon':cnt(EV.reg,m,i=>i.ch==='amazon').length,'Registered: Website':cnt(EV.reg,m,i=>i.ch==='web').length,'Registered: B&Q':cnt(EV.reg,m,i=>i.ch==='shop').length,'Registered: Free kits':cnt(EV.reg,m,i=>i.ch==='free').length,'Kits distributed':cnt(EV.dist,m).length,'Website orders':cnt(EV.web,m).length,'Website takings (£)':gm(cnt(EV.web,m).reduce((a,i)=>a+i.net,0)),'Free-kit payments':cnt(EV.shop,m).length,'Free-kit takings (£)':gm(cnt(EV.shop,m).reduce((a,i)=>a+i.net,0)),'Received at lab':cnt(EV.recv,m).length,'Results completed':cnt(EV.done,m).length,'Samples completed':cnt(EV.done,m).reduce((a,i)=>a+i.samples,0),'Vouchers redeemed':cnt(EV.red,m).length,'Discount given (£)':gm(cnt(EV.red,m).reduce((a,i)=>a+i.disc,0))})));
+ add('Kits',kitRows());add('Orders',orderRows());
+ add('Customers',AD.C.map(c=>({Name:c.full_name,Email:c.email,Phone:c.phone,Kits:c.kits,'Results ready':c.results_ready,'Paid (£)':Number(c.spend_pence)/100})));
+ add('Vouchers',AD.V.map(v=>({Code:v.code,'Percent off':v.percent,Used:v.used_count,'Max uses':v.max_uses??'',Expires:iso(v.expires_at),Active:v.active?'Yes':'No',Note:v.label||''})));
+ add('Lab timeline',TL.map(k=>({Kit:k.code,Samples:k.samples,Registered:iso(k.registered_at),Received:iso(k.received_at),'Analysis started':iso(k.analysis_at),Completed:iso(k.completed_at),'With asbestos':k.detected})));
+ XLSX.writeFile(wb,'sample-trace-full-export-'+new Date().toISOString().slice(0,10)+'.xlsx')}
+const kitRows=()=>AD.K.map(k=>({Code:k.code,Channel:CHN[k.channel],Samples:k.size,Status:LBL[k.status],Distributed:iso(k.distributed_at),Registered:iso(k.registered_at),'Customer email':k.buyer_email||'','Paid (£)':k.amount_pence?k.amount_pence/100:''}));
+const orderRows=()=>AD.O.map(o=>({Order:o.ref,Date:iso(o.created_at),Customer:o.full_name,Email:o.email,Phone:o.phone,Address:[o.line1,o.line2,o.town,o.postcode].filter(Boolean).join(', '),Items:itemsOf(o),Kits:o.units,Voucher:o.voucher_code||'','Discount (£)':o.discount_pence/100,'Delivery (£)':o.shipping_pence/100,'Total (£)':o.total_pence/100,Status:o.status==='paid'?'To dispatch':'Dispatched',Dispatched:iso(o.dispatched_at)}));
+async function csvKits(){await rpc('log_event',{p_action:'export: kits csv'});downloadCsv('kits',kitRows())}
+async function csvOrders(){await rpc('log_event',{p_action:'export: orders csv'});downloadCsv('orders',orderRows())}
