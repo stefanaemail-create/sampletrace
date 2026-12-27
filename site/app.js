@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=42;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=43;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -22,7 +22,7 @@ let CART={1:0,2:0,3:0,4:0,5:0},VOUCHER=(qp.get('voucher')||'').toUpperCase(),VBA
 const ORDERED=qp.get('ordered'),CANCELLED=qp.get('cancelled'),PAID=qp.get('paid'),UNPAID=qp.get('unpaid');
 let OPENKIT=normCode(qp.get('kit')||''),QCODE=normCode(qp.get('code')||''),tried=false,DLINK=null;
 const ROUTES=['register','how','kits','faq','about','contact','signin'];
-const routeFromPath=()=>{const m=(location.pathname.split('/')[1]||'').toLowerCase();if(ROUTES.includes(m))return m;if(m==='lab'||m==='admin')return 'signin';if(m&&m!=='index.html')return 'notfound';if(qp.get('kit'))return 'signin';return(location.hash==='#register'||qp.get('code'))?'register':'main'};
+const routeFromPath=()=>{const m=(location.pathname.split('/')[1]||'').toLowerCase();if(ROUTES.includes(m))return m;if(m==='lab'||m==='admin')return 'signin';if(m&&m!=='index.html')return 'notfound';if(qp.get('kit')||qp.get('account'))return 'signin';return(location.hash==='#register'||qp.get('code'))?'register':'main'};
 let route=routeFromPath();
 
 function normCode(s){s=String(s||'').toUpperCase().replace(/\s/g,'');if(/^[A-Z0-9]{3}-?[A-Z0-9]{3}$/.test(s)){s=s.replace('-','').replace(/[IL]/g,'1');return s.slice(0,3)+'-'+s.slice(3)}return s}
