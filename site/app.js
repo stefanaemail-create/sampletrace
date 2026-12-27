@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=40;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=41;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -40,7 +40,7 @@ const mLabel=m=>new Date(m+'-01T12:00:00').toLocaleDateString('en-GB',{month:'sh
 
 /* ---------- footer pages ---------- */
 const PAGES={
- privacy:['Privacy policy','<p>We collect your email address, name, phone number, delivery address, sample locations and results so we can deliver your kit and your test. Results are shown only to the person who registered the kit. The laboratory sees your kit code, your sample details and your name. We email your results to you ourselves. Payments are handled by Stripe; we never see or store your card details. You can ask us to delete your data at any time.</p>'],
+ privacy:['Privacy policy','<p>We collect your email address, name, phone number, delivery address, sample locations and results so we can deliver your kit and your test. Results are shown only to the person who registered the kit. The laboratory sees your kit code, your sample details and your name. We email your results to you ourselves. If you register a kit bought elsewhere we also keep your address, only so we can post a free replacement kit if a sample can’t be tested. Payments are handled by Stripe; we never see or store your card details. You can ask us to delete your data at any time.</p>'],
  terms:['Terms and conditions','<p>Placeholder: terms of sale, delivery, voucher terms, safe sampling instructions, limits of the service, refunds and liability.</p>'],
  cookies:['Cookies','<p>This site only uses browser storage that is needed to keep you signed in. It does not use advertising or analytics cookies.</p>']};
 const page=()=>{const p=PAGES[pg];return `<div class="panel"><button class="s" onclick="pg=null;render()">Back</button><h2 style="margin-top:12px">${p[0]}</h2>${p[1]}<div class="note">Check this wording before launch.</div></div>`};
@@ -95,7 +95,7 @@ async function load(){
    const[k,o,p]=await Promise.all([
     sb.from('kits').select('code,size,status,registered_at,order_id,samples(sample_no,location,material,asbestos_found,asbestos_type,problem_reason,problem_detail),reports(storage_path)').eq('owner_id',sess.id).order('registered_at',{ascending:false,nullsFirst:true}),
     sb.from('orders').select('id,ref,status,lines,units,subtotal_pence,discount_pence,shipping_pence,total_pence,voucher_code,created_at,paid_at,dispatched_at,replacement_for').eq('user_id',sess.id).in('status',['paid','dispatched','awaiting_address']).order('created_at',{ascending:false}),
-    sb.from('customers').select('full_name,phone').eq('user_id',sess.id).maybeSingle()]);
+    sb.from('customers').select('full_name,phone,line1,line2,town,postcode').eq('user_id',sess.id).maybeSingle()]);
    CORD=o.data||[];const waiting=new Set(CORD.filter(x=>x.status==='awaiting_address').map(x=>x.id));CK=(k.data||[]).filter(x=>!waiting.has(x.order_id));ADDR=CORD.filter(x=>x.status==='awaiting_address');CORD=CORD.filter(x=>x.status!=='awaiting_address');PROFILE=p.data||{};
    if(!DEL.name&&PROFILE.full_name)DEL.name=PROFILE.full_name;if(!DEL.phone&&PROFILE.phone)DEL.phone=PROFILE.phone;
   }else if(vrole()==='lab'){
@@ -179,13 +179,18 @@ async function prefill(){tried=true;const r=await sb.rpc('kit_info',{p_code:QCOD
 function regForm(){const k=draft,shop=k.ch==='free';
  return `<div class="panel"><h2>Kit <span class="code">${esc(k.code)}</span></h2><p class="sub">${k.size} sample${k.size>1?'s':''}. Tell us where each one was taken.</p>
  <label for="nm">Your full name</label><input id="nm" autocomplete="name" value="${esc(PROFILE.full_name||'')}"><label for="ph">Phone number</label><input id="ph" type="tel" autocomplete="tel" value="${esc(PROFILE.phone||'')}"><label for="ee">Email</label><input id="ee" value="${esc(sess.email)}" disabled>
+ ${k.ch!=='web'?`<fieldset style="border:1px solid var(--line);border-radius:6px;margin:10px 0"><legend>Your address</legend><p class="hint" style="margin-top:0">We only use this to post you a free replacement kit if one of your samples can’t be tested.</p><label for="ad1">Address line 1</label><input id="ad1" autocomplete="address-line1" value="${esc(PROFILE.line1||'')}"><label for="ad2">Address line 2 (optional)</label><input id="ad2" autocomplete="address-line2" value="${esc(PROFILE.line2||'')}"><div class="two" style="gap:0 12px"><div><label for="adt">Town or city</label><input id="adt" autocomplete="address-level2" value="${esc(PROFILE.town||'')}"></div><div><label for="adp">Postcode</label><input id="adp" autocomplete="postal-code" value="${esc(PROFILE.postcode||'')}"></div></div></fieldset>`:''}
  ${Array.from({length:k.size},(_,i)=>`<fieldset style="border:1px solid var(--line);border-radius:6px;margin:10px 0"><legend>Sample ${i+1}</legend><label for="l${i}">Location</label><input id="l${i}" placeholder="e.g. Kitchen floor tiles"><label for="m${i}">Material</label><select id="m${i}" onchange="matChg(${i})"><option>Floor tile</option><option>Vinyl or lino flooring</option><option>Floor adhesive or bitumen</option><option>Ceiling board</option><option>Textured coating (Artex)</option><option>Ceiling tile</option><option>Wall panel or board</option><option>Cement sheet</option><option>Roof sheet or corrugated cement</option><option>Soffit or fascia</option><option>Gutter or downpipe</option><option>Pipe lagging</option><option>Pipe insulation board</option><option>Boiler or flue</option><option>Loose fill insulation</option><option>Fire door or fire board</option><option>Roofing felt</option><option>Sealant, putty or mastic</option><option>Gasket, rope or tape</option><option>Plaster</option><option>Other (please describe)</option></select><input id="mo${i}" maxlength="80" placeholder="Type the material" style="display:none;margin-top:8px" aria-label="Material (other)"></fieldset>`).join('')}
  <div class="note">${shop?`This kit was free. Pay ${gbp(PRICE[k.size])} now to register it. You’ll be taken to a secure Stripe payment page next.`:'No payment is needed to register this kit.'}</div>
  <button class="p" onclick="finish()">${shop?'Continue to payment':'Register kit'}</button> <button class="s" onclick="draft=null;msg='';render()">Cancel</button><div class="err">${esc(msg)}</div></div>`}
 async function finish(){const k=draft,sm=[],nm=$('#nm').value.trim(),ph=$('#ph').value.trim();
  if(nm.length<2||ph.replace(/\D/g,'').length<7){msg='Enter your full name and a phone number.';return render()}
+ let ad=null;if(k.ch!=='web'){ad={l1:$('#ad1').value.trim(),l2:$('#ad2').value.trim(),t:$('#adt').value.trim(),p:$('#adp').value.trim()};
+  if(ad.l1.length<3||ad.t.length<2){msg='Enter your address, so we can post a free replacement if a sample can’t be tested.';return render()}
+  if(!/^[A-Za-z]{1,2}[0-9][A-Za-z0-9]? ?[0-9][A-Za-z]{2}$/.test(ad.p)){msg='Enter a valid UK postcode.';return render()}}
  for(let i=0;i<k.size;i++){const l=$('#l'+i).value.trim();if(!l){msg='Enter a location for every sample.';return render()}let m=$('#m'+i).value;if(m.startsWith('Other')){m=$('#mo'+i).value.trim();if(!m){msg='Type the material for sample '+(i+1)+'.';return render()}}sm.push({location:l,material:m})}
  const r=await rpc('register_kit',{p_code:k.code,p_samples:sm,p_name:nm,p_phone:ph});if(!r)return;
+ if(ad&&r.d!=='invalid'&&r.d!=='locked'){const a=await sb.rpc('save_my_address',{p_line1:ad.l1,p_line2:ad.l2,p_town:ad.t,p_postcode:ad.p});if(a.error)toast('Your kit is registered, but we could not save your address: '+a.error.message)}
  if(r.d==='invalid'){draft=null;msg='That code isn’t valid or has already been registered.';return render()}
  if(r.d==='locked'){draft=null;msg='Too many attempts. Please wait 15 minutes and try again.';return render()}
  regPay=r.d==='awaiting_payment';draft=null;msg='';QCODE='';regDone=true;if(regPay){await load();return payNow(k.code)}
