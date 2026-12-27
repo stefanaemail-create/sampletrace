@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=27;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=28;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -16,7 +16,7 @@ const steps=k=>`<div class="steps" aria-label="Progress">${[0,1,2,3].map(i=>`<i 
 
 let sess=null,pend=null,msg='',view=null,draft=null,pg=null,printing=null,regDone=false,regPay=false,ready=false;
 let MODE='test',SET={shipping_pence:0},PRICE={1:2900,2:4900,3:6900,4:8900,5:10900};
-let CK=[],CORD=[],PROFILE={},LQ=[],LN=[],TL=[],showDone=false,cf='all',ctab='orders';
+let CK=[],CORD=[],PROFILE={},LQ=[],LN=[],TL=[],showDone=false,EDIT=null,cf='all',ctab='orders';
 const BASETITLE=document.title;
 let CART={1:0,2:0,3:0,4:0,5:0},VOUCHER=(qp.get('voucher')||'').toUpperCase(),VBAD='',QUOTE=null,qT=null,DEL={name:'',phone:'',line1:'',line2:'',town:'',postcode:''},shopMsg='',busy=false;
 const ORDERED=qp.get('ordered'),CANCELLED=qp.get('cancelled'),PAID=qp.get('paid'),UNPAID=qp.get('unpaid');
@@ -55,7 +55,7 @@ async function boot(){
 let idleT;function bump(){clearTimeout(idleT);if(sess&&sess.role!=='customer')idleT=setTimeout(()=>{toast('You were signed out after 30 minutes of inactivity.');signOut()},30*60*1000)}
 ['click','keydown','touchstart'].forEach(e=>addEventListener(e,bump,{passive:true}));
 async function setUser(u){try{await sb.rpc('claim_staff')}catch(e){}const r=await sb.from('staff').select('role').eq('user_id',u.id).maybeSingle();if(r.error)toast('Role check failed: '+r.error.message);sess={id:u.id,email:u.email,role:r.data?.role||'customer'};bump();await load()}
-async function signOut(){await sb.auth.signOut();sess=null;VIEWAS=null;route='main';try{history.pushState(null,'','/')}catch(e){}ctab='orders';view=null;draft=null;pg=null;printing=null;msg='';CK=[];CORD=[];LQ=[];render()}
+async function signOut(){await sb.auth.signOut();sess=null;VIEWAS=null;EDIT=null;route='main';try{history.pushState(null,'','/')}catch(e){}ctab='orders';view=null;draft=null;pg=null;printing=null;msg='';CK=[];CORD=[];LQ=[];render()}
 function login(){
  return `<div class="panel loginbox"><p class="sub" style="margin-bottom:8px">No password needed. We email you a 6-digit code.</p>${pend?`<p>We sent a code to <b>${esc(pend)}</b>. It can take a minute to arrive.</p><label for="o">6-digit code</label><input id="o" inputmode="numeric" maxlength="8" autocomplete="one-time-code" onkeydown="if(event.key==='Enter')verifyCode()"><button class="p" onclick="verifyCode()">Sign in</button> <button class="s" onclick="pend=null;msg='';render()">Use a different email</button>`:`<label for="em">Email address</label><input id="em" type="email" autocomplete="email" onkeydown="if(event.key==='Enter')sendCode()"><button class="p" onclick="sendCode()">Email me a code</button>`}<div class="err">${esc(msg)}</div></div>`}
 async function sendCode(){const e=$('#em').value.trim().toLowerCase();msg='';
@@ -209,15 +209,20 @@ async function checkoutWeb(){
 /* ---------- lab ---------- */
 function lab(){const g={};LQ.forEach(r=>(g[r.code]=g[r.code]||{code:r.code,status:r.status,name:r.customer_name,email:r.customer_email,phone:r.customer_phone,s:[]}).s.push(r));
  const q=Object.values(g),done=q.filter(k=>k.status==='ready').length,rows=q.filter(k=>showDone||k.status!=='ready');
- return `<h2>Lab queue</h2><p class="sub">${done} completed. <button class="s" onclick="showDone=!showDone;render()">${showDone?'Hide':'Show'} completed</button></p><div class="panel"><div class="scroll"><table style="min-width:900px"><tr><th>Kit</th><th>Customer</th><th>Samples</th><th>Status</th><th>Action</th><th>Notes</th></tr>${rows.length?rows.map(k=>`<tr><td class="code">${esc(k.code)}</td><td>${esc(k.name||'–')}<br>${esc(k.email||'')}<br>${esc(k.phone||'')}</td><td>${k.s.sort((a,b)=>a.sample_no-b.sample_no).map(s=>`${s.sample_no}. ${esc(s.location)} (${esc(s.material)})${k.status==='analysis'?` <select id="r${esc(k.code)}_${s.sample_no}" style="width:auto">${['','Chrysotile','Amosite','Crocidolite','Other asbestos type'].map(t=>`<option value="${t}">${t||'None detected'}</option>`).join('')}</select>`:''}`).join('<br>')}</td><td>${tag(k)}</td><td>${act(k)}</td><td>${notes(k.code)}</td></tr>`).join(''):'<tr><td colspan="6">Nothing in the queue.</td></tr>'}</table></div></div>${monthlyPanel()}`}
+ return `<h2>Lab queue</h2><p class="sub">${done} completed. <button class="s" onclick="showDone=!showDone;render()">${showDone?'Hide':'Show'} completed</button></p><div class="panel"><div class="scroll"><table style="min-width:900px"><tr><th>Kit</th><th>Customer</th><th>Samples</th><th>Status</th><th>Action</th><th>Notes</th></tr>${rows.length?rows.map(k=>`<tr><td class="code">${esc(k.code)}</td><td>${esc(k.name||'–')}<br>${esc(k.email||'')}<br>${esc(k.phone||'')}</td><td>${k.s.sort((a,b)=>a.sample_no-b.sample_no).map(s=>`${s.sample_no}. ${esc(s.location)} (${esc(s.material)})${k.status==='analysis'||EDIT===k.code?` <select id="r${esc(k.code)}_${s.sample_no}" style="width:auto">${[...new Set(['','Chrysotile','Amosite','Crocidolite','Other asbestos type',...(s.asbestos_type?[s.asbestos_type]:[])])].map(t=>`<option value="${esc(t)}" ${EDIT===k.code&&(s.asbestos_type||'')===t?'selected':''}>${esc(t)||'None detected'}</option>`).join('')}</select>`:EDIT!==k.code&&k.status==='ready'?` <span class="hint">${s.asbestos_found===null?'':s.asbestos_found?'Detected'+(s.asbestos_type?' ('+esc(s.asbestos_type)+')':''):'None detected'}</span>`:''}`).join('<br>')}</td><td>${tag(k)}</td><td>${act(k)}</td><td>${notes(k.code)}</td></tr>`).join(''):'<tr><td colspan="6">Nothing in the queue.</td></tr>'}</table></div></div>${monthlyPanel()}`}
 function act(k){const c=A(k.code);
  if(k.status==='registered')return `<button class="s" onclick="adv(${c})">Confirm receipt</button>`;
  if(k.status==='received')return `<button class="s" onclick="adv(${c})">Start analysis</button>`;
- if(k.status==='ready')return 'Done';
+ if(k.status==='ready'&&EDIT===k.code)return `<label for="w${esc(k.code)}">Reason for the correction</label><input id="w${esc(k.code)}" maxlength="200" placeholder="e.g. Sample 2 was entered wrongly" style="margin-bottom:6px"><label for="f${esc(k.code)}">New PDF report (optional)</label><input type="file" id="f${esc(k.code)}" accept="application/pdf" style="width:auto;margin-bottom:6px"><button class="p" onclick="fixRes(${c})">Save correction</button> <button class="s" onclick="EDIT=null;render()">Cancel</button><p class="hint">The customer sees the corrected result straight away. We do not email them, so contact them yourself.</p>`;
+ if(k.status==='ready')return `Done<br><button class="s" onclick="EDIT=${c};render()">Correct results</button>`;
  return `<input type="file" id="f${esc(k.code)}" accept="application/pdf" style="width:auto;margin-bottom:6px"><button class="s" onclick="up(${c})">Upload results</button>`}
 function notes(c){return `${LN.filter(x=>x.code===c).map(x=>`<div style="font-size:13px;margin-bottom:6px"><b>${esc(x.author_email)}</b> · ${fmtDT(x.created_at)}<br>${esc(x.note)}</div>`).join('')}<input id="n${esc(c)}" placeholder="Add a note" style="margin-bottom:6px"><button class="s" onclick="addNote(${A(c)})">Add note</button>`}
 async function addNote(c){const v=$('#n'+c).value.trim();if(!v)return toast('Type a note first');if(await rpc('lab_add_note',{p_code:c,p_note:v})){toast('Note added');await load()}}
 async function adv(c){if(await rpc('lab_advance',{p_code:c})){toast('Status updated');await load()}}
+async function fixRes(c){const why=($('#w'+c).value||'').trim();if(why.length<3)return toast('Enter a reason for the correction');const f=$('#f'+c).files[0];if(f&&(f.type!=='application/pdf'||f.size>1e7))return toast('The PDF must be a PDF under 10 MB');
+ const res=[...document.querySelectorAll(`[id^="r${c}_"]`)].map(e=>({sample_no:+e.id.split('_').pop(),found:e.value!=='',type:e.value||null}));
+ let path=null;if(f){path=`${c}/${Date.now()}.pdf`;const u=await sb.storage.from('reports').upload(path,f,{contentType:'application/pdf'});if(u.error)return toast(u.error.message)}
+ if(await rpc('lab_correct_results',{p_code:c,p_results:res,p_reason:why,p_pdf_path:path})){EDIT=null;toast('Results corrected');await load()}}
 async function up(c){const f=$('#f'+c).files[0];if(!f||f.type!=='application/pdf'||f.size>1e7)return toast('Choose the lab’s PDF report (under 10 MB) first');
  const res=[...document.querySelectorAll(`[id^="r${c}_"]`)].map(e=>({sample_no:+e.id.split('_').pop(),found:e.value!=='',type:e.value||null}));
  const path=`${c}/${Date.now()}.pdf`,u=await sb.storage.from('reports').upload(path,f,{contentType:'application/pdf'});
