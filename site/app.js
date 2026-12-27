@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=25;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=26;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -55,7 +55,7 @@ async function boot(){
 let idleT;function bump(){clearTimeout(idleT);if(sess&&sess.role!=='customer')idleT=setTimeout(()=>{toast('You were signed out after 30 minutes of inactivity.');signOut()},30*60*1000)}
 ['click','keydown','touchstart'].forEach(e=>addEventListener(e,bump,{passive:true}));
 async function setUser(u){try{await sb.rpc('claim_staff')}catch(e){}const r=await sb.from('staff').select('role').eq('user_id',u.id).maybeSingle();if(r.error)toast('Role check failed: '+r.error.message);sess={id:u.id,email:u.email,role:r.data?.role||'customer'};bump();await load()}
-async function signOut(){await sb.auth.signOut();sess=null;route='main';try{history.pushState(null,'','/')}catch(e){}ctab='orders';view=null;draft=null;pg=null;printing=null;msg='';CK=[];CORD=[];LQ=[];render()}
+async function signOut(){await sb.auth.signOut();sess=null;VIEWAS=null;route='main';try{history.pushState(null,'','/')}catch(e){}ctab='orders';view=null;draft=null;pg=null;printing=null;msg='';CK=[];CORD=[];LQ=[];render()}
 function login(){
  return `<div class="panel loginbox"><p class="sub" style="margin-bottom:8px">No password needed. We email you a 6-digit code.</p>${pend?`<p>We sent a code to <b>${esc(pend)}</b>. It can take a minute to arrive.</p><label for="o">6-digit code</label><input id="o" inputmode="numeric" maxlength="8" autocomplete="one-time-code" onkeydown="if(event.key==='Enter')verifyCode()"><button class="p" onclick="verifyCode()">Sign in</button> <button class="s" onclick="pend=null;msg='';render()">Use a different email</button>`:`<label for="em">Email address</label><input id="em" type="email" autocomplete="email" onkeydown="if(event.key==='Enter')sendCode()"><button class="p" onclick="sendCode()">Email me a code</button>`}<div class="err">${esc(msg)}</div></div>`}
 async function sendCode(){const e=$('#em').value.trim().toLowerCase();msg='';
@@ -69,13 +69,16 @@ function setRoute(r){NAVOPEN=false;QCODE='';route=r;regDone=false;draft=null;msg
 addEventListener('popstate',()=>{route=routeFromPath();NAVOPEN=false;render()});
 
 /* ---------- loading data ---------- */
+let VIEWAS=null;const vrole=()=>sess?(sess.role==='admin'&&VIEWAS)||sess.role:null;
+function goArea(){if(VIEWAS)toggleView();else setRoute('main')}
+function toggleView(){VIEWAS=VIEWAS?null:'customer';route='main';ctab='orders';view=null;draft=null;msg='';NAVOPEN=false;window.scrollTo(0,0);load()}
 async function load(){
  if(sess){try{
-  if(sess.role==='customer'){
+  if(vrole()==='customer'){
    const[k,o,p]=await Promise.all([
-    sb.from('kits').select('code,size,status,registered_at,order_id,samples(sample_no,location,material,asbestos_found,asbestos_type),reports(storage_path)').order('registered_at',{ascending:false,nullsFirst:true}),
-    sb.from('orders').select('id,ref,status,lines,units,subtotal_pence,discount_pence,shipping_pence,total_pence,voucher_code,created_at,paid_at,dispatched_at').in('status',['paid','dispatched']).order('created_at',{ascending:false}),
-    sb.from('customers').select('full_name,phone').maybeSingle()]);
+    sb.from('kits').select('code,size,status,registered_at,order_id,samples(sample_no,location,material,asbestos_found,asbestos_type),reports(storage_path)').eq('owner_id',sess.id).order('registered_at',{ascending:false,nullsFirst:true}),
+    sb.from('orders').select('id,ref,status,lines,units,subtotal_pence,discount_pence,shipping_pence,total_pence,voucher_code,created_at,paid_at,dispatched_at').eq('user_id',sess.id).in('status',['paid','dispatched']).order('created_at',{ascending:false}),
+    sb.from('customers').select('full_name,phone').eq('user_id',sess.id).maybeSingle()]);
    CK=k.data||[];CORD=o.data||[];PROFILE=p.data||{};
    if(!DEL.name&&PROFILE.full_name)DEL.name=PROFILE.full_name;if(!DEL.phone&&PROFILE.phone)DEL.phone=PROFILE.phone;
   }else if(sess.role==='lab'){
@@ -93,9 +96,9 @@ function render(){
  $('#banner').textContent=MODE==='test'?'TEST MODE: payments are not real. Test data will be cleared before launch.':'';
  $('#nav-host').innerHTML=siteNav();
  const dash=sess&&(route==='main'||route==='signin'),mk=!pg&&!printing&&ready&&route!=='register'&&!dash;
- $('#app').className=mk?'site':sess&&sess.role==='admin'&&!pg&&!printing?'wide':'';
+ $('#app').className=mk?'site':sess&&vrole()==='admin'&&!pg&&!printing?'wide':'';
  if(!printing)document.title=BASETITLE;
- $('#app').innerHTML=pg?page():printing?sheet():!ready?'<p class="sub" style="padding:24px">Loading…</p>':route==='register'?regPage():dash?({customer,admin,lab})[sess.role]():sitePage(route);
+ $('#app').innerHTML=pg?page():printing?sheet():!ready?'<p class="sub" style="padding:24px">Loading…</p>':route==='register'?regPage():dash?({customer,admin,lab})[vrole()]():sitePage(route);
  $('#foot').innerHTML=siteFoot();
  if(printing&&!pg)drawQR();
  if(typeof adminPost==='function')adminPost();
@@ -155,7 +158,7 @@ async function finish(){const k=draft,sm=[],nm=$('#nm').value.trim(),ph=$('#ph')
  regPay=r.d==='awaiting_payment';draft=null;msg='';QCODE='';regDone=true;await load();if(regPay)payNow(k.code)}
 function regPage(){
  if(!sess)return `<h2>Register your kit</h2>${login()}`;
- return `<h2>Register your kit</h2><p class="sub">Signed in as ${esc(sess.email)}. ${sess.role!=='customer'?`<button class="s" onclick="setRoute('main')">Go to the ${sess.role} area</button>`:''}</p>${regDone?`<div class="panel"><h2>Kit registered</h2><p>${regPay?'Thank you. Your kit is registered. Taking you to secure payment now. If nothing happens, choose Track my kits and then Pay now.':'Thank you. Post your samples to the lab. You can follow progress from your account.'}</p><button class="p" onclick="setRoute('main')">Track my kits</button></div>`:''}${draft?regForm():regStart()}`}
+ return `<h2>Register your kit</h2><p class="sub">Signed in as ${esc(sess.email)}. ${sess.role!=='customer'?`<button class="s" onclick="goArea()">Go to the ${sess.role} area</button>`:''}</p>${regDone?`<div class="panel"><h2>Kit registered</h2><p>${regPay?'Thank you. Your kit is registered. Taking you to secure payment now. If nothing happens, choose Track my kits and then Pay now.':'Thank you. Post your samples to the lab. You can follow progress from your account.'}</p><button class="p" onclick="setRoute('main')">Track my kits</button></div>`:''}${draft?regForm():regStart()}`}
 async function payNow(c){toast('Taking you to secure payment…');const r=await fnCall({action:'shop',code:c});if(r.error)return toast(r.error);location.assign(r.data.url)}
 function detail(k){const S=[...(k.samples||[])].sort((a,b)=>a.sample_no-b.sample_no),rp=Array.isArray(k.reports)?k.reports[0]:k.reports;
  return `<div class="panel"><button class="s" onclick="view=null;render()">Back</button><h2 style="margin-top:12px"><span class="code">${esc(k.code)}</span></h2><p class="sub">${k.size} sample${k.size>1?'s':''}</p>${steps(k)}<p>${tag(k)}</p>

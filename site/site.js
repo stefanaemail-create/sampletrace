@@ -17,7 +17,7 @@ function goto(r){NAVOPEN=false;setRoute(r);window.scrollTo(0,0)}
 function orderNow(){if(sess){INTENT='';setRoute('main');setTimeout(()=>{const e=document.getElementById('shop');if(e)e.scrollIntoView({behavior:'smooth'})},60)}else{INTENT='order';goto('signin')}}
 function siteNav(){
  const items=NAV.map(([r,l])=>{const lab=r==='main'&&sess?'My account':l,on=(r==='main'&&(route==='main'||(route==='signin'&&sess)))||route===r;return `<a href="/${r==='main'?'':r}" class="${on?'on':''}" ${on?'aria-current="page"':''} onclick="goto(${A(r)});return false">${lab}</a>`}).join('');
- const who=sess?`<span class="me">${esc(sess.email)}${sess.role!=='customer'?` <i>${esc(sess.role)}</i>`:''}</span><button class="hb" onclick="signOut()">Sign out</button>`
+ const who=sess?`${sess.role==='admin'?`<button class="hb solid" onclick="toggleView()">${VIEWAS?'Back to admin':'View as customer'}</button>`:''}<span class="me">${esc(sess.email)}${sess.role!=='customer'?` <i>${esc(VIEWAS?'viewing as customer':sess.role)}</i>`:''}</span><button class="hb" onclick="signOut()">Sign out</button>`
   :`<button class="hb solid" onclick="orderNow()">Order a kit</button><button class="hb" onclick="INTENT='';goto('signin')">Sign in</button>`;
  return `<div class="hwrap"><a class="brand" href="/" onclick="goto('main');return false" aria-label="Sample Trace home"><img src="logo-dark.png" alt="Sample Trace" height="40"></a>
  <button class="burger" aria-expanded="${NAVOPEN}" aria-controls="nav" onclick="NAVOPEN=!NAVOPEN;render()"><span></span><span></span><span></span><em class="sr">Menu</em></button>
