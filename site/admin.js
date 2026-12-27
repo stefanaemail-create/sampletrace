@@ -1,5 +1,5 @@
 /* Sample Trace – admin area (orders, kits and labels, vouchers, customers, settings, go live). The sales dashboard is in dash.js. */
-let AD={K:[],O:[],R:[],V:[],C:[],S:[],INV:[],P:null},ATAB='dash',ordTab='todo',KF={ch:'all',st:'all',q:''},SEL=new Set(),VSEL=new Set(),CUQ='',CUV=null;
+let AD={K:[],O:[],R:[],V:[],C:[],S:[],INV:[],P:null},ATAB='dash',ordTab='todo',KF={ch:'all',st:'all',q:''},SEL=new Set(),VSEL=new Set(),CUQ='',CUV=null,FIG=false,RFC=null,LOWSTOCK=10;
 let GEN={ch:'amazon',size:1,qty:21},VG={mode:'batch',percent:10,qty:10,custom:'',max:'',exp:'',label:''},GL={st:null,txt:'',busy:false},SAVEMSG='';
 const ATABS=[['dash','Sales dashboard'],['orders','Orders'],['kits','Kits and labels'],['lookup','Kit lookup'],['vouchers','Vouchers'],['customers','Customers'],['team','Team and users'],['settings','Settings']];
 const KCOLS='code,channel,size,status,owner_id,buyer_email,order_id,created_at,distributed_at,registered_at,paid_at,amount_pence';
@@ -7,7 +7,7 @@ const KCOLS='code,channel,size,status,owner_id,buyer_email,order_id,created_at,d
 async function loadAdmin(){
  const[K,o,r,v,c,s,tl,gp,inv]=await Promise.all([
   fetchAll(()=>sb.from('kits').select(KCOLS).order('created_at',{ascending:false}).order('code')),
-  sb.from('orders').select('*').in('status',['paid','dispatched']).order('created_at',{ascending:false}),
+  sb.from('orders').select('*').in('status',['paid','dispatched','awaiting_address','refunded']).order('created_at',{ascending:false}),
   sb.from('voucher_redemptions').select('code,order_id,discount_pence,at').order('at',{ascending:false}),
   sb.from('vouchers').select('*').order('created_at',{ascending:false}),
   sb.rpc('admin_customers'),sb.from('staff').select('email,role').order('email'),sb.rpc('lab_timeline'),sb.rpc('golive_preview'),sb.from('staff_invites').select('email,role,created_at').order('created_at')]);
@@ -20,7 +20,7 @@ function attention(){
  const od=(TL||[]).filter(t=>['received','analysis'].includes(t.status)&&t.received_at&&Date.now()-new Date(t.received_at)>864e5).length,
   pay=AD.K.filter(k=>k.status==='awaiting_payment').length,todo=AD.O.filter(o=>o.status==='paid').length,
   stock=AD.K.filter(k=>k.channel==='web'&&k.status==='unsold'&&!k.order_id&&!k.buyer_email).length;
- const C=[[od,'kits overdue at the lab','Received over 24 hours ago, no results yet.',od?'bad':'',''],[todo,'orders to dispatch','Paid, not yet sent.',todo?'warn':'',"ATAB='orders'"],[pay,'free kits awaiting payment','Registered by agencies, postage not yet paid.',pay?'warn':'',"ATAB='kits';KF.st='awaiting_payment';KF.ch='all'"],[stock,'website codes in stock','Pre-generated codes not yet used for an order.','',"ATAB='kits';KF.st='unsold';KF.ch='web'"]];
+ const C=[[od,'kits overdue at the lab','Received over 24 hours ago, no results yet.',od?'bad':'',''],[todo,'orders to dispatch','Paid, not yet sent.',todo?'warn':'',"ATAB='orders'"],[pay,'free kits awaiting payment','Registered by agencies, postage not yet paid.',pay?'warn':'',"ATAB='kits';KF.st='awaiting_payment';KF.ch='all'"],[stock,stock<LOWSTOCK?'website codes left: running low':'website codes in stock',stock<LOWSTOCK?'Create more in Kits before they run out.':'Pre-generated codes not yet used for an order.',stock<LOWSTOCK?'bad':'',"ATAB='kits';KF.st='unsold';KF.ch='web'"]];
  return `<section class="attn" aria-label="Needs attention"><h2>Needs attention</h2><div class="attg">${C.map(([n,t,s,c,go])=>`<${go?'button':'div'} class="att ${c}" ${go?`onclick="${go};render();window.scrollTo(0,0)"`:''}><span class="an">${n}</span><span class="at">${t}</span><span class="as">${s}</span></${go?'button':'div'}>`).join('')}</div></section>`}
 function overview(){
  const K=AD.K,inCirc=K.filter(k=>k.status!=='unsold'||k.distributed_at||k.buyer_email||k.order_id),reg=K.filter(k=>!['unsold','awaiting_payment'].includes(k.status)),ready=K.filter(k=>k.status==='ready');
@@ -34,11 +34,11 @@ function overview(){
  return `<section class="kpis" aria-label="Key figures">${KP.map(([l,v,s])=>`<div class="kpi"><div class="kl">${l}</div><div class="kv2">${v}</div><div class="ks">${s}</div></div>`).join('')}</section>
  <div class="ovg"><section class="panel"><h2>Kits by channel</h2><p class="sub" style="margin-top:-4px">Registered kits out of kits sold</p>${CH.map(([l,r,t,p])=>`<div class="chb"><div class="chh"><b>${l}</b><span>${r} of ${t} registered</span></div><div class="chbar"><i style="width:${p}%"></i></div></div>`).join('')}</section>
  <section class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Latest orders</h2><a href="#" onclick="ATAB='orders';render();return false" style="font-weight:700">All orders</a></div><div class="scroll"><table><tr><th>Order</th><th>Customer</th><th>Kits</th><th>Total</th><th>Status</th></tr>${LO.map(o=>`<tr><td><b>${esc(o.ref)}</b></td><td>${esc(o.full_name||'')}</td><td>${o.units??''}</td><td><b>${gbp(o.total_pence)}</b></td><td>${chip(o)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No orders yet.</td></tr>'}</table></div></section></div>
- <h2 class="dh">Detailed figures</h2>`}
+ <h2 class="dh"><button class="lk" style="font:inherit;font-weight:700" onclick="FIG=!FIG;render()">${FIG?'Hide':'Show'} detailed figures</button></h2>`}
 function admin(){
  const todo=AD.O.filter(o=>o.status==='paid').length,t=ATABS.find(x=>x[0]===ATAB)||ATABS[0];
  return `<div class="adm"><div class="ahead"><div><h1 class="ptitle" style="margin-top:0">${t[1]==='Sales dashboard'?'Dashboard':esc(t[1])}</h1><p class="psub" style="margin-bottom:0">${ASUB[ATAB]||''}</p></div>${MODE==='test'?'<span class="tmode">TEST MODE · payments are not real</span>':''}</div><div class="tabs atabs" role="tablist">${ATABS.map(([k,l])=>`<button class="tab ${ATAB===k?'on':''}" role="tab" aria-selected="${ATAB===k}" onclick="ATAB=${A(k)};render();window.scrollTo(0,0)">${l}${k==='orders'&&todo?` <span class="tag warn">${todo}</span>`:''}</button>`).join('')}</div>`+
-  (ATAB==='dash'?attention()+overview():'')+({dash:dashboard,orders:ordersTab,kits:kitsTab,lookup:lookupTab,vouchers:vouchersTab,customers:customersTab,team:teamTab,settings:settingsTab})[ATAB]()+'</div>'}
+  (ATAB==='dash'?attention()+overview():'')+({dash:()=>FIG?dashboard():'',orders:ordersTab,kits:kitsTab,lookup:lookupTab,vouchers:vouchersTab,customers:customersTab,team:teamTab,settings:settingsTab})[ATAB]()+'</div>'}
 
 /* ---------- helpers ---------- */
 const csvCell=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
@@ -54,22 +54,26 @@ function royalMailCsv(){
  downloadCsv('royal-mail-orders',L.map(o=>({'Order reference':o.ref,'Recipient name':o.full_name,'Address line 1':o.line1,'Address line 2':o.line2||'','City':o.town,'Postcode':o.postcode,'Country':'United Kingdom','Phone':o.phone,'Email':o.email,'Contents':itemsOf(o)})));
  rpc('log_event',{p_action:'export: royal mail csv'})}
 function ordersTab(){
- const L=AD.O.filter(o=>ordTab==='all'||(ordTab==='todo'&&o.status==='paid')||(ordTab==='sent'&&o.status==='dispatched'));
+ const L=AD.O.filter(o=>ordTab==='all'||(ordTab==='todo'&&(o.status==='paid'||o.status==='awaiting_address'))||(ordTab==='sent'&&o.status==='dispatched'));
  return `<div class="chips" style="margin-bottom:14px">${[['todo','To dispatch'],['sent','Dispatched'],['all','All']].map(([k,l])=>`<button class="chip ${ordTab===k?'on':''}" aria-pressed="${ordTab===k}" onclick="ordTab=${A(k)};render()">${l}</button>`).join('')}</div>
  <div class="row" style="margin:-4px 0 14px"><button class="s" onclick="royalMailCsv()">Download Royal Mail file (orders to dispatch)</button><span class="hint" style="margin:0">Import it into Royal Mail Click &amp; Drop to print labels in one go.</span></div>
  ${L.length?L.map(orderAdmin).join(''):'<div class="panel"><p class="empty">No orders in this view.</p></div>'}`}
 function orderAdmin(o){
  const paid=o.status==='paid',codes=AD.K.filter(k=>k.order_id===o.id).map(k=>k.code);
- return `<div class="order"><h3>${esc(o.ref)} <span class="tag ${paid?'warn':'ready'}">${paid?'To dispatch':'Dispatched '+iso(o.dispatched_at)}</span></h3>
+ return `<div class="order"><h3>${esc(o.ref)} ${o.replacement_for?'<span class="tag warn">Free replacement for '+esc(o.replacement_for)+'</span> ':''}<span class="tag ${paid||o.status==='awaiting_address'?'warn':'ready'}">${paid?'To dispatch':o.status==='awaiting_address'?'Waiting for the customer’s address':o.status==='refunded'?'Refunded '+iso(o.refunded_at):'Dispatched '+iso(o.dispatched_at)}</span></h3>
  <dl class="kv"><dt>Customer</dt><dd>${esc(o.full_name)} · ${esc(o.email)} · ${esc(o.phone)}</dd><dt>Deliver to</dt><dd>${addrOf(o)}</dd><dt>Items</dt><dd>${esc(itemsOf(o))}</dd>
  <dt>Paid</dt><dd>${iso(o.paid_at)} · ${gbp(o.total_pence)}${o.discount_pence?` (voucher ${esc(o.voucher_code)} −${gbp(o.discount_pence)})`:''}${o.shipping_pence?` incl. ${gbp(o.shipping_pence)} delivery`:''}</dd>
  <dt>Kit codes</dt><dd class="code">${codes.length?codes.map(esc).join(', '):'–'}</dd></dl>
  <div class="row">${codes.length?`<button class="s" onclick="printing={type:'labels',codes:${A(codes.join(','))}.split(',')};render();window.scrollTo(0,0)">Print label${codes.length>1?'s':''}</button>`:''}
- ${paid?`<button class="p" style="margin:0" onclick="dispatchOrder(${A(o.id)})">Mark dispatched and email customer</button>`:`<button class="s" onclick="resendDispatch(${A(o.id)})">Resend dispatch email</button>`}</div>
+ ${paid?`<button class="p" style="margin:0" onclick="dispatchOrder(${A(o.id)})">Mark dispatched and email customer</button>`:o.status==='dispatched'?`<button class="s" onclick="resendDispatch(${A(o.id)})">Resend dispatch email</button>`:''}
+ ${o.total_pence>0&&['paid','dispatched'].includes(o.status)?(RFC===o.id?`<button class="p" style="margin:0;background:#B5141A;color:#fff" onclick="doRefund(${A(o.id)})">Yes, refund ${gbp(o.total_pence)} to the customer’s card</button><button class="s" onclick="RFC=null;render()">Cancel</button>`:`<button class="s" onclick="RFC=${A(o.id)};render()">Refund…</button>`):''}</div>
  ${paid?'<p class="hint">The kit codes were created automatically when the customer paid. Print the labels, stick them on the kits, then mark the order dispatched.</p>':''}</div>`}
 async function dispatchOrder(id){
  if(!await rpc('admin_dispatch_order',{p_order:id}))return;
  const r=await fnCall({action:'dispatch',order_id:id});toast(r.error?'Marked as dispatched, but the email failed: '+r.error:'Dispatched. The customer has been emailed.');await load()}
+async function doRefund(id){RFC=null;toast('Refunding…');const r=await opsCall({action:'refund',order_id:id});toast(r.error?'Refund failed: '+r.error:'Refunded through Stripe and the customer has been emailed.');await load()}
+async function refundKit(c){if(!confirm('Refund the payment for kit '+c+' through Stripe?'))return;const r=await opsCall({action:'refund',code:c});toast(r.error?'Refund failed: '+r.error:'Refunded through Stripe.');await load();if(typeof lookupFor==='function')lookupFor(c)}
+async function resendResults(c){const r=await opsCall({action:'resend_results',code:c});toast(r.error?r.error:'Results email sent to the customer.')}
 async function resendDispatch(id){const r=await fnCall({action:'dispatch',order_id:id});toast(r.error?'Email failed: '+r.error:'Dispatch email sent again.')}
 
 /* ---------- kits and labels ---------- */
@@ -104,7 +108,10 @@ async function markDist(){const r=await rpc('mark_distributed',{p_codes:[...SEL]
 const LBLCH={amazon:'Amazon',web:'Website',shop:'B&Q',free:'Free kits'},LBLPRE={A:'amazon',W:'web',B:'shop',F:'free'};
 function chName(c){const k=(AD.K||[]).find(x=>x.code===c);return LBLCH[k&&k.channel||LBLPRE[c[0]]]||''}
 function sheet(){
- const p=printing;{const n=p.type==='labels'?[...new Set(p.codes.map(chName).filter(Boolean))]:[];document.title='SampleTrace – '+(p.type==='labels'?(n.join(' + ')||'Labels')+' labels':'Vouchers')}
+ const p=printing;
+ if(p.type==='worklist'){document.title='SampleTrace – Lab worklist';const ks=labKits().filter(k=>k.status==='received'||k.status==='analysis').sort((x,y)=>new Date(x.rec||0)-new Date(y.rec||0)),rg=labKits().filter(k=>k.status==='registered').length;
+  return `<div class="noprint panel"><div class="row"><button class="s" onclick="printing=null;render()">Back</button><button class="p" style="margin:0" onclick="window.print()">Print</button></div></div><div class="wl"><h2>Lab worklist · ${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h2><p>${ks.length} kit${ks.length===1?'':'s'} to test, oldest first. ${rg} more registered and not yet received.</p><table><tr><th>Kit</th><th>Samples</th><th>Received</th><th>Due (24h)</th><th>Status</th><th>Tested</th><th>Checked</th></tr>${ks.map(k=>{const d=k.rec?new Date(new Date(k.rec).getTime()+H24):null;return `<tr><td><b>${esc(k.code)}</b></td><td>${k.n}</td><td>${fmtShort(k.rec)}</td><td>${d?fmtShort(d):'–'}</td><td>${esc(LBL[k.status])}</td><td>☐</td><td>☐</td></tr>`}).join('')}</table></div>`}
+{const n=p.type==='labels'?[...new Set(p.codes.map(chName).filter(Boolean))]:[];document.title='SampleTrace – '+(p.type==='labels'?(n.join(' + ')||'Labels')+' labels':'Vouchers')}
  const u=p.type==='labels'?`https://${SITE}/?code=`:`https://${SITE}/?voucher=`;
  const back=`<div class="noprint panel"><div class="row"><button class="s" onclick="printing=null;render()">Back</button><button class="p" style="margin:0" onclick="window.print()">Print</button><span class="hint" style="margin:0">${p.codes.length} ${p.type==='labels'?'label':'voucher'}${p.codes.length===1?'':'s'}. In the print window choose A4, scale 100% and no headers or footers.</span></div>
  <p class="hint">Scan test: <a href="${esc(u+(p.codes[0]||''))}" target="_blank" rel="noopener">${esc(u+(p.codes[0]||''))}</a></p></div>`;
@@ -153,12 +160,15 @@ async function addStaff(){const e=$('#tm').value.trim(),r=await rpc('admin_add_s
 async function removeStaff(e){if(!confirm('Remove staff access for '+e+'? They become an ordinary customer account.'))return;const r=await rpc('admin_remove_staff',{p_email:e});if(!r)return;toast('Access removed');await loadAdmin();render()}
 async function deleteUser(){const e=$('#du').value.trim();if(!e)return toast('Enter an email address');if(!confirm('Permanently delete the account '+e+'?'))return;const r=await rpc('admin_delete_user',{p_email:e});if(!r)return;toast(r.d==='deleted'?'Account deleted':'No account with that email');await loadAdmin();render()}
 /* ---------- settings: prices, staff, exports, go live ---------- */
+async function setMfa(on){const r=await rpc('admin_set_mfa',{p_on:on});if(r){SET.mfa=on;toast(on?'Two-step sign-in is now required for staff.':'Two-step sign-in is no longer required.');render()}}
+function mfaPanel(){return `<div class="panel"><h2>Two-step sign-in for staff</h2><p class="sub">Admin and lab accounts can see customer data, so we recommend a second step: a 6-digit code from an authenticator app, as well as the email code.</p><p><b>Status:</b> ${SET.mfa?'Required for all staff':'Not required yet'}</p>${SET.mfa?`<button class="s" onclick="setMfa(false)">Stop requiring it</button>`:`<ol class="hint" style="margin:0 0 10px;padding-left:20px"><li>Set it up for your own account first.</li><li>Then switch it on. Each lab user is asked to set theirs up the next time they sign in.</li></ol><button class="s" onclick="mfaStart().then(render)">1. Set up my own authenticator</button> <button class="p" style="margin:0" onclick="setMfa(true)">2. Require it for all staff</button>`}</div>`}
 function settingsTab(){
  const live=MODE==='live';
  return `<section class="modep"><div class="mt"><div class="ceye">CURRENT MODE</div><h2>${live?'Live':'Test mode'}</h2><p>${live?'The site is live and taking real payments.':'Payments use Stripe test cards and nothing is charged. Switch to live only when you are ready to take real orders.'}</p></div>${live?'':'<button class="p" style="margin:0" onclick="document.getElementById(\'golive\').scrollIntoView({behavior:\'smooth\'})">Go live…</button>'}</section>
  <div class="panel"><h2>Prices</h2><p class="sub">Prices in pounds, as customers pay them. Changes apply to new orders and new shop registrations straight away.</p>
  <div class="two"><div>${[1,2,3,4,5].map(s=>`<label for="pr${s}">${s}-sample kit (£)</label><input id="pr${s}" type="number" step="0.01" min="1" value="${(PRICE[s]/100).toFixed(2)}">`).join('')}</div><div><label for="psh">Delivery fee per website order (£)</label><input id="psh" type="number" step="0.01" min="0" value="${((SET.shipping_pence||0)/100).toFixed(2)}"><p class="hint">Enter 0 for free delivery.</p></div></div>
  <button class="p" onclick="savePrices()">Save prices</button> <span class="hint">${esc(SAVEMSG)}</span></div>
+ ${mfaPanel()}
  <div class="panel"><h2>Export your data</h2><p class="sub">Open in Excel or Google Sheets. Every export is logged.</p><div class="row"><button class="p" style="margin:0" onclick="fullXlsx()">Full Excel workbook</button><button class="s" onclick="csvKits()">Kits (CSV)</button><button class="s" onclick="csvOrders()">Orders (CSV)</button><button class="s" onclick="exportCustomers()">Customers (CSV)</button></div>
  <p class="hint">The workbook has monthly figures, kits, customers, orders, vouchers and the lab timeline. Customer files contain personal data. Keep them secure and delete them when no longer needed.</p></div>
  <div class="panel" id="golive"><h2>Go live <span class="badge ${live?'live':'test'}">${live?'LIVE':'TEST MODE'}</span></h2>${live?'<p>The site is live and taking real payments.</p>':goLive()}</div>
@@ -228,7 +238,7 @@ function lookupView(r){
  const same=(r.same_order_kits||[]).length?`<p class="hint">Other kits in the same order: ${r.same_order_kits.map(x=>`<a href="#" onclick="lookupFor(${A(x)});return false">${esc(x)}</a>`).join(', ')}</p>`:'';
  const tl=[{at:k.created_at,t:'Codes created'},...(r.activity||[]).map(x=>({at:x.at,t:x.action.charAt(0).toUpperCase()+x.action.slice(1),by:x.by}))].sort((x,y)=>new Date(x.at)-new Date(y.at));
  const timeline=`<ol class="tline">${tl.map(e=>`<li><span class="td${/looked up/i.test(e.t)?' o':''}"></span><div><b>${esc(e.t)}</b><div class="ts">${dt(e.at)}${e.by?' · '+esc(e.by):''}</div></div></li>`).join('')}</ol>`;
- const cert=r.report?`<button class="p" style="margin:0" onclick="openPdf(${A(r.report.path)})">Open lab certificate (PDF)</button>`:'';
+ const cert=(r.report?`<button class="p" style="margin:0" onclick="openPdf(${A(r.report.path)})">Open lab certificate (PDF)</button> `:'')+(k.status==='ready'?`<button class="s" style="margin:0" onclick="resendResults(${A(k.code)})">Resend results email</button> `:'')+(k.paid_at&&k.amount_pence>0&&k.channel==='free'?`<button class="s" style="margin:0" onclick="refundKit(${A(k.code)})">Refund payment</button>`:'');
  return `<section class="lksum"><span class="code lkc">${esc(k.code)}</span><span class="cchip ${k.status==='ready'?'ok':['received','analysis'].includes(k.status)?'blue':['unsold','awaiting_payment'].includes(k.status)?'warn':''}">${esc(LKST[k.status]||k.status)}</span><span class="lkm">${esc(LKCH[k.channel]||k.channel)} · ${k.size}-sample kit</span><span style="flex:1"></span>${cert}</section>${same}
  <div class="lkg"><div class="lkl"><div class="panel"><h3>Customer</h3>${tbl(who+buyer)}</div><div class="panel"><h3>Payment</h3>${tbl(pay)}</div><div class="panel"><h3>Samples and results</h3>${samples}${r.report?`<p class="hint">Certificate uploaded ${dt(r.report.uploaded_at)}${r.report.by?' by '+esc(r.report.by):''}.</p>`:'<p class="hint">No results PDF uploaded yet.</p>'}</div><div class="panel"><h3>Lab notes</h3>${notes}</div></div>
  <div class="lkr"><div class="panel"><h3>Timeline</h3>${timeline}</div><div class="panel"><h3>Key dates</h3>${tbl(dates)}</div></div></div>`}

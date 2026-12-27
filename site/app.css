@@ -346,3 +346,11 @@ footer{background:#fff;color:#55555B;border-top:2px solid #2B2B2E;margin-top:40p
 .adm .cchip{border-radius:99px;padding:4px 11px;font-weight:700;font-size:13px;background:#EEF0F2;color:#20252B;white-space:nowrap}.adm .cchip.warn{background:#FFF4D6;color:#6B4500}.adm .cchip.blue{background:#E7EEF9;color:#1F3F78}.adm .cchip.ok{background:#E8F6EE;color:#17502F}
 .kfilt .row select,.kfilt .row input{width:auto;min-width:0}.kfilt .row{flex-wrap:wrap}
 .adm .kg1 select,.adm .kg1 input{width:auto}
+
+/* build 39: problems, advice, print */
+.rcard.warn{border-left-color:#F5B301;background:#FFF8E1}.rcard.warn .rr{color:#6B4500}
+.cadv{border-left:6px solid #B5141A;background:#FDF6F6}.cadv ul{margin:8px 0 8px;padding-left:20px;font-size:15px;line-height:1.5}.cadv li{margin-bottom:6px}.cadv a{color:#20252B;font-weight:700}
+.nchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.nchips button{font:inherit;font-size:13px;padding:5px 10px;border-radius:14px;border:1px solid #cfd4d9;background:#fff;cursor:pointer}
+.pbrow{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0}.pbrow.on{border-color:#F5B301;background:#FFF8E1}
+@media print{.cback,.cside-col,.cbtn,.ctabs,.noprint,.lhd .back{display:none!important}.cgrid2{display:block!important}.rcard,.cinfo{break-inside:avoid}}
+.wl{font-size:14px}.wl table{width:100%;border-collapse:collapse;min-width:0}.wl th,.wl td{border:1px solid #999;padding:7px 9px;text-align:left}.wl td:nth-child(n+6){text-align:center;width:60px}
