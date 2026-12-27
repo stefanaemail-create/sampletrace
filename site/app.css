@@ -263,3 +263,22 @@ footer{background:#fff;color:#55555B;border-top:2px solid #2B2B2E;margin-top:40p
 @media (max-width:640px){.vsw{width:100%}.vsw button{flex:1;min-height:44px;font-size:15px}}
 
 .panel.thanks{border-color:#2E8B57;background:#F1FAF4}.panel.thanks h2{color:#1E6B40;margin-top:0}.panel.next{border-color:#F5B301;background:#FFFBEB}.panel.next h2{margin-top:0}.nx{margin:8px 0 12px;padding-left:22px}.nx li{margin:0 0 10px;line-height:1.45}
+
+/* lab */
+.rcv{background:#FFFBEB;border:2px solid #F5B301;border-radius:14px;padding:18px 20px;margin:0 0 18px}.rcv label{display:block;font-weight:700;font-size:16px;margin:0 0 10px}.rcv input{height:54px;font-size:22px;font-weight:700;letter-spacing:2px;border:2px solid #20252B;margin:0}.rcv .row{flex-wrap:nowrap}.rcv button{height:54px;padding:0 26px;font-size:17px}
+.ok{color:#1E6B40;font-weight:700;margin:10px 0 0}.warnp{color:#7A4E00;background:#FFF4D6;border-radius:8px;padding:8px 12px;font-weight:600;margin:10px 0 0}
+.dls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}.dl{border-radius:12px;padding:12px 16px;font-weight:700}.dl b{display:block;font-size:30px;line-height:1.1}
+.dl.red,.dchip.red{background:#FDECEC;color:#8F1016}.dl.amb,.dchip.amb{background:#FFF4D6;color:#6B4500}.dl.grn,.dchip.grn{background:#E8F6EE;color:#17502F}
+.dchip{display:inline-block;border-radius:99px;padding:4px 12px;font-weight:700;font-size:14px;white-space:nowrap}
+.chip .cnt{background:#EEF0F2;color:#20252B;border-radius:99px;padding:0 8px;margin-left:4px;font-weight:700}.chip.on .cnt{background:#F5B301}
+.chips .chip{padding:10px 18px;font-size:16px;font-weight:700;min-height:44px}
+.lcards{display:none}.lcard{border:1px solid var(--line);border-left:8px solid #2E8B57;border-radius:12px;padding:14px 16px;background:#fff}.lcard.red{border-left-color:#B5141A}.lcard.amb{border-left-color:#F5B301}.lcard .lch{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}.lcard .code{font-size:20px;font-weight:800;text-decoration:none}.lcard button{width:100%;min-height:48px;margin:0 0 6px}
+@media (max-width:820px){.ltab{display:none}.lcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+@media (max-width:560px){.lcards{grid-template-columns:1fr}.dls{grid-template-columns:1fr}.rcv .row{flex-wrap:wrap}}
+.back{display:inline-block;margin-bottom:10px;font-weight:600}.lhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.lhead h2{margin:0;letter-spacing:1px}.lk{border:0;background:none;padding:0;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer;color:inherit;min-height:0}
+.lsteps{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.lsteps>div{flex:1 1 170px;min-width:150px}.lsteps i{display:block;height:8px;border-radius:4px;background:#E3E5E8;margin-bottom:6px}.lsteps i.d{background:#20252B}.lsteps i.c{background:#F5B301}.lsteps b{display:block;font-size:14px}.lsteps span{font-size:13px;color:#4A525B}
+.lwrap{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}.lmain{flex:999 1 560px;min-width:0}.chk{flex:1 1 300px;min-width:280px;max-width:420px;border:2px solid #20252B;border-radius:14px;padding:18px;background:#fff;position:sticky;top:12px}.chk h3{margin-top:0}
+.rsamp{border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 12px;background:#FBFBFC}.tg{min-height:48px;border-radius:10px;padding:0 18px;font-size:16px;font-weight:700;border:2px solid #8D96A0;background:#fff;color:#20252B;cursor:pointer;margin:0}.tg.on{background:#20252B;border-color:#20252B;color:#fff}.tg.bad.on{background:#B5141A;border-color:#B5141A}
+.pdfdrop{border:2px dashed #8D96A0;border-radius:12px;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#FBFBFC;position:relative}.filebtn{display:inline-block;border:1px solid #20252B;border-radius:8px;padding:11px 16px;font-weight:600;cursor:pointer;background:#fff}
+.lsum{border-radius:10px;padding:10px 12px;margin:0 0 8px;background:#F6F7F8}.lsum.ok{background:#E8F6EE;color:inherit;font-weight:400;margin:0 0 8px}.lsum.bad{background:#FDECEC}.lsum span{font-weight:700}.lsum.ok span{color:#17502F}.lsum.bad span{color:#8F1016}
+.ckl{display:flex;gap:10px;align-items:flex-start;margin:14px 0;line-height:1.4}.ckl input{width:22px;height:22px;margin:1px 0 0;flex:none}.lbig{width:100%;min-height:54px;font-size:18px;font-weight:800}

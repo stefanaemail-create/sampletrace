@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=30;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=31;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -16,7 +16,7 @@ const steps=k=>`<div class="steps" aria-label="Progress">${[0,1,2,3].map(i=>`<i 
 
 let sess=null,pend=null,msg='',view=null,draft=null,pg=null,printing=null,regDone=false,regPay=false,NEWREG=null,ready=false;
 let MODE='test',SET={shipping_pence:0},PRICE={1:2900,2:4900,3:6900,4:8900,5:10900};
-let CK=[],CORD=[],PROFILE={},LQ=[],LN=[],TL=[],showDone=false,EDIT=null,LV=null,cf='all',ctab='orders';
+let CK=[],CORD=[],PROFILE={},LQ=[],LN=[],TL=[],LV=null,cf='all',ctab='orders';
 const BASETITLE=document.title;
 let CART={1:0,2:0,3:0,4:0,5:0},VOUCHER=(qp.get('voucher')||'').toUpperCase(),VBAD='',QUOTE=null,qT=null,DEL={name:'',phone:'',line1:'',line2:'',town:'',postcode:''},shopMsg='',busy=false;
 const ORDERED=qp.get('ordered'),CANCELLED=qp.get('cancelled'),PAID=qp.get('paid'),UNPAID=qp.get('unpaid');
@@ -55,7 +55,7 @@ async function boot(){
 let idleT;function bump(){clearTimeout(idleT);if(sess&&sess.role!=='customer')idleT=setTimeout(()=>{toast('You were signed out after 30 minutes of inactivity.');signOut()},30*60*1000)}
 ['click','keydown','touchstart'].forEach(e=>addEventListener(e,bump,{passive:true}));
 async function setUser(u){try{await sb.rpc('claim_staff')}catch(e){}const r=await sb.from('staff').select('role').eq('user_id',u.id).maybeSingle();if(r.error)toast('Role check failed: '+r.error.message);sess={id:u.id,email:u.email,role:r.data?.role||'customer'};bump();await load()}
-async function signOut(){await sb.auth.signOut();sess=null;VIEWAS=null;EDIT=null;NEWREG=null;LV=null;route='main';try{history.pushState(null,'','/')}catch(e){}ctab='orders';view=null;draft=null;pg=null;printing=null;msg='';CK=[];CORD=[];LQ=[];render()}
+async function signOut(){await sb.auth.signOut();sess=null;VIEWAS=null;RES=null;NEWREG=null;LV=null;route='main';try{history.pushState(null,'','/')}catch(e){}ctab='orders';view=null;draft=null;pg=null;printing=null;msg='';CK=[];CORD=[];LQ=[];render()}
 function login(){
  return `<div class="panel loginbox"><p class="sub" style="margin-bottom:8px">No password needed. We email you a 6-digit code.</p>${pend?`<p>We sent a code to <b>${esc(pend)}</b>. It can take a minute to arrive.</p><label for="o">6-digit code</label><input id="o" inputmode="numeric" maxlength="8" autocomplete="one-time-code" onkeydown="if(event.key==='Enter')verifyCode()"><button class="p" onclick="verifyCode()">Sign in</button> <button class="s" onclick="pend=null;msg='';render()">Use a different email</button>`:`<label for="em">Email address</label><input id="em" type="email" autocomplete="email" onkeydown="if(event.key==='Enter')sendCode()"><button class="p" onclick="sendCode()">Email me a code</button>`}<div class="err">${esc(msg)}</div></div>`}
 async function sendCode(){const e=$('#em').value.trim().toLowerCase();msg='';
@@ -65,7 +65,7 @@ async function sendCode(){const e=$('#em').value.trim().toLowerCase();msg='';
 async function verifyCode(){const {data,error}=await sb.auth.verifyOtp({email:pend,token:$('#o').value.trim(),type:'email'});
  if(error){msg='That code isn’t right or has expired.';return render()}
  pend=null;msg='';await setUser(data.user);if(route==='signin'){route='main';try{history.pushState(null,'','/')}catch(e){}render()}toast('Signed in')}
-function setRoute(r){NAVOPEN=false;NEWREG=null;LV=null;QCODE='';route=r;regDone=false;draft=null;msg='';view=null;pg=null;try{history.pushState(null,'','/'+(r==='main'?'':r))}catch(e){}render()}
+function setRoute(r){NAVOPEN=false;NEWREG=null;LV=null;RES=null;QCODE='';route=r;regDone=false;draft=null;msg='';view=null;pg=null;try{history.pushState(null,'','/'+(r==='main'?'':r))}catch(e){}render()}
 addEventListener('popstate',()=>{route=routeFromPath();NAVOPEN=false;render()});
 
 /* ---------- loading data ---------- */
@@ -209,27 +209,43 @@ async function checkoutWeb(){
  location.assign(r.data.url)}
 
 /* ---------- lab ---------- */
-function lab(){if(LV)return labDetail();const g={};LQ.forEach(r=>(g[r.code]=g[r.code]||{code:r.code,status:r.status,name:r.customer_name,email:r.customer_email,phone:r.customer_phone,s:[]}).s.push(r));
- const q=Object.values(g),done=q.filter(k=>k.status==='ready').length,rows=q.filter(k=>showDone||k.status!=='ready');
- return `<h2>Lab queue</h2><p class="sub">${done} completed. <button class="s" onclick="showDone=!showDone;render()">${showDone?'Hide':'Show'} completed</button></p><div class="panel"><div class="scroll"><table style="min-width:900px"><tr><th>Kit</th><th>Customer</th><th>Samples</th><th>Status</th><th>Action</th><th>Notes</th></tr>${rows.length?rows.map(k=>`<tr><td class="code"><a href="#" onclick="openKit(${A(k.code)});return false">${esc(k.code)}</a></td><td>${esc(k.name||'–')}<br>${esc(k.email||'')}<br>${esc(k.phone||'')}</td><td>${k.s.sort((a,b)=>a.sample_no-b.sample_no).map(s=>`${s.sample_no}. ${esc(s.location)} (${esc(s.material)})${k.status==='analysis'||EDIT===k.code?` <select id="r${esc(k.code)}_${s.sample_no}" style="width:auto">${[...new Set(['','Chrysotile','Amosite','Crocidolite','Other asbestos type',...(s.asbestos_type?[s.asbestos_type]:[])])].map(t=>`<option value="${esc(t)}" ${EDIT===k.code&&(s.asbestos_type||'')===t?'selected':''}>${esc(t)||'None detected'}</option>`).join('')}</select>`:EDIT!==k.code&&k.status==='ready'?` <span class="hint">${s.asbestos_found===null?'':s.asbestos_found?'Detected'+(s.asbestos_type?' ('+esc(s.asbestos_type)+')':''):'None detected'}</span>`:''}`).join('<br>')}</td><td>${tag(k)}</td><td>${act(k)}</td><td>${notes(k.code)}</td></tr>`).join(''):'<tr><td colspan="6">Nothing in the queue.</td></tr>'}</table></div></div>${monthlyPanel()}`}
-function act(k){const c=A(k.code);
- if(k.status==='registered')return `<button class="s" onclick="adv(${c})">Confirm receipt</button>`;
- if(k.status==='received')return `<button class="s" onclick="adv(${c})">Start analysis</button>`;
- if(k.status==='ready'&&EDIT===k.code)return `<label for="w${esc(k.code)}">Reason for the correction</label><input id="w${esc(k.code)}" maxlength="200" placeholder="e.g. Sample 2 was entered wrongly" style="margin-bottom:6px"><label for="f${esc(k.code)}">New PDF report (optional)</label><input type="file" id="f${esc(k.code)}" accept="application/pdf" style="width:auto;margin-bottom:6px"><button class="p" onclick="fixRes(${c})">Save correction</button> <button class="s" onclick="EDIT=null;render()">Cancel</button><p class="hint">The customer sees the corrected result straight away. We do not email them, so contact them yourself.</p>`;
- if(k.status==='ready')return `Done<br><button class="s" onclick="EDIT=${c};render()">Correct results</button>`;
- return `<input type="file" id="f${esc(k.code)}" accept="application/pdf" style="width:auto;margin-bottom:6px"><button class="s" onclick="up(${c})">Upload results</button>`}
-function notes(c){return `${LN.filter(x=>x.code===c).map(x=>`<div style="font-size:13px;margin-bottom:6px"><b>${esc(x.author_email)}</b> · ${fmtDT(x.created_at)}<br>${esc(x.note)}</div>`).join('')}<input id="n${esc(c)}" placeholder="Add a note" style="margin-bottom:6px"><button class="s" onclick="addNote(${A(c)})">Add note</button>`}
-async function addNote(c){const v=$('#n'+c).value.trim();if(!v)return toast('Type a note first');if(await rpc('lab_add_note',{p_code:c,p_note:v})){toast('Note added');await load()}}
-async function adv(c){if(await rpc('lab_advance',{p_code:c})){toast('Status updated');await load()}}
-async function fixRes(c){const why=($('#w'+c).value||'').trim();if(why.length<3)return toast('Enter a reason for the correction');const f=$('#f'+c).files[0];if(f&&(f.type!=='application/pdf'||f.size>1e7))return toast('The PDF must be a PDF under 10 MB');
- const res=[...document.querySelectorAll(`[id^="r${c}_"]`)].map(e=>({sample_no:+e.id.split('_').pop(),found:e.value!=='',type:e.value||null}));
- let path=null;if(f){path=`${c}/${Date.now()}.pdf`;const u=await sb.storage.from('reports').upload(path,f,{contentType:'application/pdf'});if(u.error)return toast(u.error.message)}
- if(await rpc('lab_correct_results',{p_code:c,p_results:res,p_reason:why,p_pdf_path:path})){EDIT=null;toast('Results corrected');await load()}}
-async function up(c){const f=$('#f'+c).files[0];if(!f||f.type!=='application/pdf'||f.size>1e7)return toast('Choose the lab’s PDF report (under 10 MB) first');
- const res=[...document.querySelectorAll(`[id^="r${c}_"]`)].map(e=>({sample_no:+e.id.split('_').pop(),found:e.value!=='',type:e.value||null}));
- const path=`${c}/${Date.now()}.pdf`,u=await sb.storage.from('reports').upload(path,f,{contentType:'application/pdf'});
- if(u.error)return toast(u.error.message);
- if(await rpc('lab_submit_results',{p_code:c,p_results:res,p_pdf_path:path})){toast('Results uploaded');await load()}}
+/* ---------- lab: queue ---------- */
+let LTAB=null,LSEL=new Set(),RECENT=[],RES=null,SHOWC=false;
+const H24=864e5,STG=[['registered','To receive'],['received','Received'],['analysis','In analysis'],['ready','Completed']];
+const fmtDur=ms=>{const h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4);return h>0?h+'h '+String(m).padStart(2,'0')+'m':m+'m'};
+const fmtShort=t=>t?new Date(t).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'–';
+function labKits(){const g={},T={};TL.forEach(t=>T[t.code]=t);
+ LQ.forEach(r=>{const k=g[r.code]=g[r.code]||{code:r.code,status:r.status,name:r.customer_name,n:0};k.n++});
+ return Object.values(g).map(k=>{const t=T[k.code]||{};return{...k,reg:t.registered_at,rec:t.received_at,ana:t.analysis_at,done:t.completed_at}})}
+function dueState(k){if(!(k.status==='received'||k.status==='analysis')||!k.rec)return null;const ms=new Date(k.rec).getTime()+H24-Date.now();
+ return ms<0?{c:'red',t:'Overdue by '+fmtDur(-ms),ms}:ms<4*36e5?{c:'amb',t:fmtDur(ms)+' left',ms}:{c:'grn',t:fmtDur(ms)+' left',ms}}
+const chipH=k=>{const d=dueState(k);return d?`<span class="dchip ${d.c}">${d.t}</span>`:''};
+function lab(){if(LV)return labDetail();
+ const ks=labKits(),by={registered:[],received:[],analysis:[],ready:[]};ks.forEach(k=>by[k.status]&&by[k.status].push(k));
+ const srt=(x,f)=>x.sort((p,q)=>(p[f]?new Date(p[f]).getTime():9e15)-(q[f]?new Date(q[f]).getTime():9e15));
+ srt(by.registered,'reg');srt(by.received,'rec');srt(by.analysis,'rec');by.ready.sort((p,q)=>new Date(q.done||0)-new Date(p.done||0));
+ const tab=LTAB||['analysis','received','registered'].find(s=>by[s].length)||'ready',list=by[tab].slice(0,100);
+ const dl=[...by.received,...by.analysis].map(dueState).filter(Boolean),over=dl.filter(d=>d.c==='red').length,soon=dl.filter(d=>d.c==='amb').length,ok=dl.filter(d=>d.c==='grn').length;
+ const bulk=tab==='registered'||tab==='received',selN=list.filter(k=>LSEL.has(k.code)).length;
+ const act=k=>k.status==='registered'?`<button class="s" onclick="advMany([${A(k.code)}])">Confirm receipt</button>`:k.status==='received'?`<button class="s" onclick="advMany([${A(k.code)}])">Start analysis</button> <button class="p" style="margin:0" onclick="openKit(${A(k.code)})">Open kit</button>`:`<button class="p" style="margin:0" onclick="openKit(${A(k.code)})">Open kit</button>`;
+ const when=k=>fmtShort(tab==='registered'?k.reg:tab==='ready'?k.done:k.rec);
+ const rows=list.map(k=>`<tr>${bulk?`<td style="width:34px"><input type="checkbox" aria-label="Select ${esc(k.code)}" ${LSEL.has(k.code)?'checked':''} onchange="selK(${A(k.code)},this.checked)"></td>`:''}<td class="code"><a href="#" onclick="openKit(${A(k.code)});return false">${esc(k.code)}</a></td><td>${esc(k.name||'–')}</td><td>${k.n} sample${k.n>1?'s':''}</td><td>${when(k)}</td><td>${chipH(k)}</td><td style="text-align:right;white-space:nowrap">${act(k)}</td></tr>`).join('');
+ const cards=list.map(k=>{const d=dueState(k);return `<div class="lcard ${d?d.c:''}"><div class="lch"><a class="code" href="#" onclick="openKit(${A(k.code)});return false">${esc(k.code)}</a>${chipH(k)}</div><div>${esc(k.name||'–')}</div><div class="hint" style="margin:2px 0 12px">${k.n} sample${k.n>1?'s':''} · ${tab==='registered'?'registered':tab==='ready'?'completed':'received'} ${when(k)}</div>${act(k)}</div>`}).join('');
+ return `<h2>Lab queue</h2>
+ <div class="rcv"><label for="rc">Receive a parcel: scan or type the kit code, then press Enter</label><div class="row"><input id="rc" class="grow" placeholder="e.g. AB2-V9S" autocomplete="off" autocapitalize="characters" onkeydown="if(event.key==='Enter')receiveCode()"><button class="p" style="margin:0" onclick="receiveCode()">Receive</button></div>${RECENT.length?`<p class="ok">✓ Received: ${RECENT.map(r=>esc(r.code)+' at '+r.t).join(' · ')}</p>`:''}</div>
+ <div class="dls"><div class="dl red"><b>${over}</b>Overdue (past 24 hours)</div><div class="dl amb"><b>${soon}</b>Due within 4 hours</div><div class="dl grn"><b>${ok}</b>On track</div></div>
+ <div class="chips" role="tablist" aria-label="Stage" style="margin-bottom:12px">${STG.map(([s,l])=>`<button class="chip ${tab===s?'on':''}" role="tab" aria-selected="${tab===s}" onclick="LTAB=${A(s)};LSEL.clear();render()">${l} <span class="cnt">${by[s].length}</span></button>`).join('')}</div>
+ ${bulk&&list.length?`<p style="margin:0 0 10px"><button class="s" onclick="selAll(${A(tab)})">${selN===list.length?'Clear selection':'Select all'}</button> <button class="p" style="margin:0" ${selN?'':'disabled'} onclick="advMany([...LSEL])">${tab==='registered'?'Confirm receipt':'Start analysis'} for ${selN} selected</button></p>`:''}
+ ${list.length?`<div class="panel ltab"><div class="scroll"><table style="min-width:760px"><tr>${bulk?'<th></th>':''}<th>Kit</th><th>Customer</th><th>Samples</th><th>${tab==='registered'?'Registered':tab==='ready'?'Completed':'Received'}</th><th>Time left (24 hours)</th><th></th></tr>${rows}</table></div></div><div class="lcards">${cards}</div>`:'<div class="panel"><p>Nothing here.</p></div>'}
+ <p class="hint">${tab==='ready'?'Showing the latest 100 completed kits. ':''}Names only here. Phone and email are on the kit page.</p>${monthlyPanel()}`}
+function selK(c,on){on?LSEL.add(c):LSEL.delete(c);render()}
+function selAll(t){const codes=labKits().filter(k=>k.status===t).map(k=>k.code),all=codes.every(c=>LSEL.has(c));codes.forEach(c=>all?LSEL.delete(c):LSEL.add(c));render()}
+async function advMany(codes){let n=0;for(const c of codes){const r=await rpc('lab_advance',{p_code:c});if(!r)break;n++}LSEL.clear();if(n)toast(n+(n>1?' kits':' kit')+' updated');await load();if(LV)await reloadKit()}
+async function receiveCode(){const el=$('#rc'),c=normCode(el.value);if(!c)return;const k=labKits().find(x=>x.code===c);
+ if(!k){toast('Kit '+c+' is not in the queue. Check the code, and that the customer has registered it.');return el.select()}
+ if(k.status!=='registered'){toast(c+' is already marked as '+LBL[k.status].toLowerCase());return el.select()}
+ const r=await rpc('lab_advance',{p_code:c});if(!r)return;RECENT.unshift({code:c,t:new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})});RECENT=RECENT.slice(0,5);
+ await load();setTimeout(()=>{const e=$('#rc');if(e)e.focus()},30)}
 function labMonthly(nm){return MONTHS(nm).map(m=>{const c=f=>TL.filter(k=>mk(k[f])===m),d=c('completed_at');return{month:m,registered:c('registered_at').length,received:c('received_at').length,analysis:c('analysis_at').length,completed:d.length,samples:d.reduce((a,k)=>a+k.samples,0),detected:d.reduce((a,k)=>a+k.detected,0)}})}
 function monthlyPanel(){const R=labMonthly(12).reverse();
  return `<div class="panel"><h2>Monthly summary</h2><p class="sub">Each column counts the kits whose step happened in that month. “Samples completed” is the number of tests with results delivered, which is the usual basis for invoicing.</p><div class="scroll"><table><tr><th>Month</th><th class="n">Kits registered</th><th class="n">Received at lab</th><th class="n">Analysis started</th><th class="n">Results completed</th><th class="n">Samples completed</th></tr>${R.map(r=>`<tr><td>${mLabel(r.month)}</td><td class="n">${r.registered}</td><td class="n">${r.received}</td><td class="n">${r.analysis}</td><td class="n">${r.completed}</td><td class="n"><b>${r.samples}</b></td></tr>`).join('')}</table></div><button class="p" onclick="labXlsx()">Download Excel</button></div>`}
@@ -245,17 +261,39 @@ async function reloadKit(){if(!LV)return;const r=await rpc('lab_kit_detail',{p_c
 async function openPdf(p){const w=window.open('','_blank');const r=await sb.storage.from('reports').createSignedUrl(p,300);if(r.error){if(w)w.close();return toast('Could not open the PDF')}if(w)w.location=r.data.signedUrl;else location.assign(r.data.signedUrl)}
 async function addNoteD(){const v=($('#dn').value||'').trim();if(!v)return toast('Type a note first');if(await rpc('lab_add_note',{p_code:LV.kit.code,p_note:v})){toast('Note added');await reloadKit()}}
 const VKIND={results:'Original results PDF',replacement:'Replacement PDF (correction)'};
+function resInit(d){const c=d.kit.code;if(RES&&RES.code===c)return;const v={};(d.samples||[]).forEach(s=>v[s.no]={found:null,type:''});RES={code:c,mode:'new',v,file:null,reason:'',ok:false}}
+function startFix(){const d=LV,v={};(d.samples||[]).forEach(s=>v[s.no]={found:s.found,type:s.type||''});RES={code:d.kit.code,mode:'fix',v,file:null,reason:'',ok:false};render()}
+function setFound(n,f){RES.v[n]={found:f,type:f?RES.v[n].type:''};RES.ok=false;render()}
+function setType(n,t){RES.v[n].type=t;RES.ok=false;render()}
+function pickFile(el){const f=el.files[0];if(!f)return;if(f.type!=='application/pdf'||f.size>1e7){el.value='';return toast('Choose the lab’s PDF report (under 10 MB)')}RES.file=f;RES.ok=false;render()}
+function nameOk(){return !!RES.file&&RES.file.name.toUpperCase().replace(/[^A-Z0-9]/g,'').includes(RES.code.replace(/-/g,''))}
+function canUp(){if(!RES)return false;const vs=Object.values(RES.v);if(!vs.length||vs.some(x=>x.found===null||(x.found&&!x.type)))return false;
+ if(RES.mode==='new'&&!RES.file)return false;if(RES.mode==='fix'&&RES.reason.trim().length<3)return false;return RES.ok}
+function syncUp(){const b=$('#upb');if(b)b.disabled=!canUp()}
+async function submitRes(){if(!canUp())return;const R=RES,res=Object.entries(R.v).map(([n,x])=>({sample_no:+n,found:x.found,type:x.found?x.type:null}));let path=null;
+ if(R.file){path=`${R.code}/${Date.now()}.pdf`;const u=await sb.storage.from('reports').upload(path,R.file,{contentType:'application/pdf'});if(u.error)return toast(u.error.message)}
+ const r=R.mode==='new'?await rpc('lab_submit_results',{p_code:R.code,p_results:res,p_pdf_path:path}):await rpc('lab_correct_results',{p_code:R.code,p_results:res,p_reason:R.reason.trim(),p_pdf_path:path});
+ if(!r)return;RES=null;toast(R.mode==='new'?'Results uploaded':'Results corrected');await load();await reloadKit()}
 function labDetail(){
- const d=LV,k=d.kit,c=d.customer,dt=t=>t?fmtDT(t):'–',ac=d.activity||[],find=w=>ac.find(x=>x.action==='status: '+w),rec=find('received'),ana=find('analysis'),V=d.versions||[],
-  row=(x,y)=>`<tr><th style="width:200px;text-align:left">${x}</th><td>${y}</td></tr>`,tbl=x=>`<div class="scroll"><table style="min-width:0">${x}</table></div>`;
- const tl=row('Registered by customer',dt(k.registered_at))+row('Received at the lab',rec?dt(rec.at)+(rec.by?' by '+esc(rec.by):''):'Not yet')+row('Analysis started',ana?dt(ana.at)+(ana.by?' by '+esc(ana.by):''):'Not yet')+row('Results PDF uploaded',V[0]?dt(V[0].at)+(V[0].by?' by '+esc(V[0].by):''):'Not yet');
- const pdfs=V.length?tbl(`<tr><th>PDF</th><th>Uploaded</th><th>By</th><th></th></tr>`+V.map((v,i)=>`<tr><td>${esc(VKIND[v.kind]||v.kind)}${v.path===d.current_pdf?' <span class="tag ready">Current</span>':''}</td><td>${dt(v.at)}</td><td>${esc(v.by||'')}</td><td><button class="s" style="margin:0" onclick="openPdf(${A(v.path)})">View PDF</button></td></tr>`).join('')):'<p class="hint">No PDF uploaded yet.</p>';
- const samples=tbl(`<tr><th>Sample</th><th>Location</th><th>Material</th><th>Result</th></tr>`+(d.samples||[]).map(s=>`<tr><td>${s.no}</td><td>${esc(s.location)}</td><td>${esc(s.material)}</td><td>${s.found===null?'Pending':s.found?`<b style="color:#B5141A">Asbestos detected</b>${s.type?' ('+esc(s.type)+')':''}`:'No asbestos detected'}</td></tr>`).join(''));
+ const d=LV,k=d.kit,c=d.customer,dt=t=>t?fmtDT(t):'–',ac=d.activity||[],find=w=>ac.find(x=>x.action==='status: '+w),rec=find('received'),ana=find('analysis'),V=d.versions||[];
+ resInit(d);
+ const ds=dueState({status:k.status,rec:rec&&rec.at});
+ const tbl=x=>`<div class="scroll"><table style="min-width:0">${x}</table></div>`;
+ const stepsD=[['Registered',k.registered_at,''],['Received at the lab',rec&&rec.at,rec&&rec.by?' by '+rec.by:''],['In analysis',ana&&ana.at,ana&&ana.by?' by '+ana.by:''],['Results uploaded',V[0]&&V[0].at,V[0]&&V[0].by?' by '+V[0].by:'']],cur=stepsD.findIndex(s=>!s[1]);
+ const prog=`<div class="lsteps" aria-label="Progress">${stepsD.map((s,i)=>`<div><i class="${s[1]?'d':i===cur?'c':''}"></i><b>${s[0]}</b><span>${s[1]?esc(fmtShort(s[1])+s[2]):'Not yet'}</span></div>`).join('')}</div>`;
+ const next=k.status==='registered'?`<button class="p" onclick="advMany([${A(k.code)}])">Confirm receipt</button>`:k.status==='received'?`<button class="p" onclick="advMany([${A(k.code)}])">Start analysis</button>`:'';
+ const head=`<a href="#" class="back" onclick="LV=null;RES=null;render();return false">← Back to the lab queue</a><div class="lhead"><h2 class="code">${esc(k.code)}</h2>${tag({status:k.status})}${ds?`<span class="dchip ${ds.c}">${ds.t}</span>`:''}</div>
+ <p class="sub">${c?esc(c.name||'–')+' · ':''}${k.size}-sample kit · <button class="lk" onclick="SHOWC=!SHOWC;render()">${SHOWC?'Hide':'Show'} phone and email</button></p>${SHOWC&&c?`<p class="sub">${esc(c.email||'')} · ${esc(c.phone||'')}</p>`:''}${prog}${next?`<p>${next}</p>`:''}`;
+ const sampleRead=tbl(`<tr><th>Sample</th><th>Location</th><th>Material</th><th>Result</th></tr>`+(d.samples||[]).map(s=>`<tr><td>${s.no}</td><td>${esc(s.location)}</td><td>${esc(s.material)}</td><td>${s.found===null?'Pending':s.found?`<b style="color:#B5141A">Asbestos detected</b>${s.type?' ('+esc(s.type)+')':''}`:'No asbestos detected'}</td></tr>`).join(''));
+ const types=t=>[...new Set(['Chrysotile','Amosite','Crocidolite','Other asbestos type',...(t?[t]:[])])];
+ const entry=(d.samples||[]).map(s=>{const x=RES.v[s.no]||{found:null,type:''};return `<div class="rsamp"><b>Sample ${s.no}: ${esc(s.location)}</b><div class="hint" style="margin:0 0 10px">${esc(s.material)}</div><div class="row"><button class="tg ${x.found===false?'on':''}" aria-pressed="${x.found===false}" onclick="setFound(${s.no},false)">None detected</button><button class="tg bad ${x.found===true?'on':''}" aria-pressed="${x.found===true}" onclick="setFound(${s.no},true)">Asbestos detected</button><select aria-label="Asbestos type, sample ${s.no}" ${x.found?'':'disabled'} onchange="setType(${s.no},this.value)" style="width:auto;margin:0"><option value="">${x.found?'Choose type…':'Type: not needed'}</option>${types(x.type).map(t=>`<option ${x.type===t?'selected':''}>${esc(t)}</option>`).join('')}</select></div></div>`}).join('');
+ const fx=RES.mode==='fix',nm=RES.file?esc(RES.file.name):'';
+ const pdfBox=`<div class="panel"><h3>${fx?'New PDF report (optional)':'Results PDF'}</h3><div class="pdfdrop"><span>${RES.file?`<b>${nm}</b><br><small>${Math.round(RES.file.size/1024)} KB · chosen just now</small>`:'No file chosen'}</span><label class="s filebtn" for="pf">${RES.file?'Choose a different file':'Choose PDF'}</label><input id="pf" type="file" accept="application/pdf" onchange="pickFile(this)" style="position:absolute;left:-9999px"></div>${RES.file?(nameOk()?'<p class="ok">✓ The file name contains this kit code.</p>':`<p class="warnp">⚠ The file name does not contain ${esc(k.code)}. Check it is the right report before you upload.</p>`):''}</div>`;
+ const sumLines=(d.samples||[]).map(s=>{const x=RES.v[s.no]||{};return `<div class="lsum ${x.found===null?'':x.found?'bad':'ok'}"><b>Sample ${s.no}</b> ${esc(s.location)}<br><span>${x.found===null?'Choose a result':x.found?'Asbestos detected: '+(esc(x.type)||'choose a type'):'No asbestos detected'}</span></div>`}).join('');
+ const aside=`<aside class="chk"><h3>Check before you ${fx?'save':'upload'}</h3><p class="hint" style="margin-top:0">The customer sees these results straight away.${fx?' We do not email them, so contact them yourself.':''}</p>${sumLines}<p style="margin:10px 0 4px"><b>PDF:</b> ${RES.file?nm:fx?'unchanged':'none chosen'}</p>${fx?`<label for="why">Reason for the correction</label><input id="why" maxlength="200" value="${esc(RES.reason)}" placeholder="e.g. Sample 2 was entered wrongly" oninput="RES.reason=this.value;syncUp()">`:''}<label class="ckl"><input type="checkbox" ${RES.ok?'checked':''} onchange="RES.ok=this.checked;syncUp()"><span>I have checked these results ${fx?'and the reason':'against the PDF report'}.</span></label><button id="upb" class="p lbig" ${canUp()?'':'disabled'} onclick="submitRes()">${fx?'Save correction':'Upload results'}</button>${fx?`<button class="s" style="width:100%;margin:8px 0 0" onclick="RES=null;render()">Cancel</button>`:''}<p class="hint">Every change is recorded in the audit trail.</p></aside>`;
+ const pdfs=V.length?tbl(`<tr><th>PDF</th><th>Uploaded</th><th>By</th><th></th></tr>`+V.map(v=>`<tr><td>${esc(VKIND[v.kind]||v.kind)}${v.path===d.current_pdf?' <span class="tag ready">Current</span>':''}</td><td>${dt(v.at)}</td><td>${esc(v.by||'')}</td><td><button class="s" style="margin:0" onclick="openPdf(${A(v.path)})">View PDF</button></td></tr>`).join('')):'<p class="hint">No PDF uploaded yet.</p>';
  const notes=(d.notes||[]).length?d.notes.map(n=>`<p style="margin:0 0 8px"><b>${esc(n.by||'')}</b> · ${dt(n.at)}<br>${esc(n.note)}</p>`).join(''):'<p class="hint">No notes yet.</p>';
  const audit=ac.length?tbl(ac.map(x=>`<tr><td style="width:190px">${dt(x.at)}</td><td>${esc(x.action)}</td><td>${esc(x.by||'system')}</td></tr>`).join('')):'<p class="hint">No activity yet.</p>';
- return `<div class="panel"><button class="s" onclick="LV=null;render()">Back to the lab queue</button><h2 style="margin-top:12px"><span class="code">${esc(k.code)}</span> ${tag({status:k.status})}</h2>${tbl(row('Kit size',k.size+'-sample kit')+(c?row('Customer',esc(c.name||'–'))+row('Email',esc(c.email||''))+row('Phone',esc(c.phone||'')):''))}</div>
- <div class="panel"><h3>Progress</h3>${tbl(tl)}</div>
- <div class="panel"><h3>Samples and results</h3>${samples}${k.status==='ready'?`<p><button class="s" onclick="showDone=true;EDIT=${A(k.code)};LV=null;render()">Correct results</button></p>`:''}</div>
- <div class="panel"><h3>Results PDFs</h3><p class="hint">Every PDF uploaded for this kit is kept, oldest first.</p>${pdfs}</div>
- <div class="panel"><h3>Notes</h3>${notes}<input id="dn" placeholder="Add a note" style="margin-bottom:6px"><button class="s" onclick="addNoteD()">Add note</button></div>
- <div class="panel"><h3>Audit trail</h3>${audit}</div>`}
+ const entering=(k.status==='analysis'&&RES.mode==='new')||(k.status==='ready'&&RES.mode==='fix');
+ const main=(entering?`<div class="panel"><h3>${fx?'Correct results':'Enter results'}</h3><p class="hint" style="margin-top:0">Take each result from the lab PDF.</p>${entry}</div>${pdfBox}`:`<div class="panel"><h3>Samples and results</h3>${sampleRead}${k.status==='ready'?`<p><button class="s" onclick="startFix()">Correct results</button></p>`:''}</div>`)+`<div class="panel"><h3>Results PDFs</h3><p class="hint" style="margin-top:0">Every PDF uploaded for this kit is kept, oldest first.</p>${pdfs}</div><div class="panel"><h3>Notes</h3>${notes}<div class="row"><input id="dn" class="grow" placeholder="Add a note" aria-label="Add a note"><button class="s" style="margin:0" onclick="addNoteD()">Add note</button></div></div><div class="panel"><h3>Audit trail</h3>${audit}</div>`;
+ return `<div class="panel">${head}</div><div class="lwrap"><div class="lmain">${main}</div>${entering?aside:''}</div>`}
