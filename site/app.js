@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=29;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=30;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -16,7 +16,7 @@ const steps=k=>`<div class="steps" aria-label="Progress">${[0,1,2,3].map(i=>`<i 
 
 let sess=null,pend=null,msg='',view=null,draft=null,pg=null,printing=null,regDone=false,regPay=false,NEWREG=null,ready=false;
 let MODE='test',SET={shipping_pence:0},PRICE={1:2900,2:4900,3:6900,4:8900,5:10900};
-let CK=[],CORD=[],PROFILE={},LQ=[],LN=[],TL=[],showDone=false,EDIT=null,cf='all',ctab='orders';
+let CK=[],CORD=[],PROFILE={},LQ=[],LN=[],TL=[],showDone=false,EDIT=null,LV=null,cf='all',ctab='orders';
 const BASETITLE=document.title;
 let CART={1:0,2:0,3:0,4:0,5:0},VOUCHER=(qp.get('voucher')||'').toUpperCase(),VBAD='',QUOTE=null,qT=null,DEL={name:'',phone:'',line1:'',line2:'',town:'',postcode:''},shopMsg='',busy=false;
 const ORDERED=qp.get('ordered'),CANCELLED=qp.get('cancelled'),PAID=qp.get('paid'),UNPAID=qp.get('unpaid');
@@ -55,7 +55,7 @@ async function boot(){
 let idleT;function bump(){clearTimeout(idleT);if(sess&&sess.role!=='customer')idleT=setTimeout(()=>{toast('You were signed out after 30 minutes of inactivity.');signOut()},30*60*1000)}
 ['click','keydown','touchstart'].forEach(e=>addEventListener(e,bump,{passive:true}));
 async function setUser(u){try{await sb.rpc('claim_staff')}catch(e){}const r=await sb.from('staff').select('role').eq('user_id',u.id).maybeSingle();if(r.error)toast('Role check failed: '+r.error.message);sess={id:u.id,email:u.email,role:r.data?.role||'customer'};bump();await load()}
-async function signOut(){await sb.auth.signOut();sess=null;VIEWAS=null;EDIT=null;NEWREG=null;route='main';try{history.pushState(null,'','/')}catch(e){}ctab='orders';view=null;draft=null;pg=null;printing=null;msg='';CK=[];CORD=[];LQ=[];render()}
+async function signOut(){await sb.auth.signOut();sess=null;VIEWAS=null;EDIT=null;NEWREG=null;LV=null;route='main';try{history.pushState(null,'','/')}catch(e){}ctab='orders';view=null;draft=null;pg=null;printing=null;msg='';CK=[];CORD=[];LQ=[];render()}
 function login(){
  return `<div class="panel loginbox"><p class="sub" style="margin-bottom:8px">No password needed. We email you a 6-digit code.</p>${pend?`<p>We sent a code to <b>${esc(pend)}</b>. It can take a minute to arrive.</p><label for="o">6-digit code</label><input id="o" inputmode="numeric" maxlength="8" autocomplete="one-time-code" onkeydown="if(event.key==='Enter')verifyCode()"><button class="p" onclick="verifyCode()">Sign in</button> <button class="s" onclick="pend=null;msg='';render()">Use a different email</button>`:`<label for="em">Email address</label><input id="em" type="email" autocomplete="email" onkeydown="if(event.key==='Enter')sendCode()"><button class="p" onclick="sendCode()">Email me a code</button>`}<div class="err">${esc(msg)}</div></div>`}
 async function sendCode(){const e=$('#em').value.trim().toLowerCase();msg='';
@@ -65,14 +65,14 @@ async function sendCode(){const e=$('#em').value.trim().toLowerCase();msg='';
 async function verifyCode(){const {data,error}=await sb.auth.verifyOtp({email:pend,token:$('#o').value.trim(),type:'email'});
  if(error){msg='That code isn’t right or has expired.';return render()}
  pend=null;msg='';await setUser(data.user);if(route==='signin'){route='main';try{history.pushState(null,'','/')}catch(e){}render()}toast('Signed in')}
-function setRoute(r){NAVOPEN=false;NEWREG=null;QCODE='';route=r;regDone=false;draft=null;msg='';view=null;pg=null;try{history.pushState(null,'','/'+(r==='main'?'':r))}catch(e){}render()}
+function setRoute(r){NAVOPEN=false;NEWREG=null;LV=null;QCODE='';route=r;regDone=false;draft=null;msg='';view=null;pg=null;try{history.pushState(null,'','/'+(r==='main'?'':r))}catch(e){}render()}
 addEventListener('popstate',()=>{route=routeFromPath();NAVOPEN=false;render()});
 
 /* ---------- loading data ---------- */
 let VIEWAS=null;const vrole=()=>sess?(sess.role==='admin'&&VIEWAS)||sess.role:null;
 function matChg(i){const s=$('#m'+i),o=$('#mo'+i);const on=s.value.startsWith('Other');o.style.display=on?'block':'none';if(on)o.focus()}
 function goArea(){if(VIEWAS)setView(null);else setRoute('main')}
-function setView(v){VIEWAS=v||null;NEWREG=null;route='main';ctab='orders';view=null;draft=null;msg='';NAVOPEN=false;window.scrollTo(0,0);load()}
+function setView(v){VIEWAS=v||null;NEWREG=null;LV=null;route='main';ctab='orders';view=null;draft=null;msg='';NAVOPEN=false;window.scrollTo(0,0);load()}
 async function load(){
  if(sess){try{
   if(vrole()==='customer'){
@@ -209,9 +209,9 @@ async function checkoutWeb(){
  location.assign(r.data.url)}
 
 /* ---------- lab ---------- */
-function lab(){const g={};LQ.forEach(r=>(g[r.code]=g[r.code]||{code:r.code,status:r.status,name:r.customer_name,email:r.customer_email,phone:r.customer_phone,s:[]}).s.push(r));
+function lab(){if(LV)return labDetail();const g={};LQ.forEach(r=>(g[r.code]=g[r.code]||{code:r.code,status:r.status,name:r.customer_name,email:r.customer_email,phone:r.customer_phone,s:[]}).s.push(r));
  const q=Object.values(g),done=q.filter(k=>k.status==='ready').length,rows=q.filter(k=>showDone||k.status!=='ready');
- return `<h2>Lab queue</h2><p class="sub">${done} completed. <button class="s" onclick="showDone=!showDone;render()">${showDone?'Hide':'Show'} completed</button></p><div class="panel"><div class="scroll"><table style="min-width:900px"><tr><th>Kit</th><th>Customer</th><th>Samples</th><th>Status</th><th>Action</th><th>Notes</th></tr>${rows.length?rows.map(k=>`<tr><td class="code">${esc(k.code)}</td><td>${esc(k.name||'–')}<br>${esc(k.email||'')}<br>${esc(k.phone||'')}</td><td>${k.s.sort((a,b)=>a.sample_no-b.sample_no).map(s=>`${s.sample_no}. ${esc(s.location)} (${esc(s.material)})${k.status==='analysis'||EDIT===k.code?` <select id="r${esc(k.code)}_${s.sample_no}" style="width:auto">${[...new Set(['','Chrysotile','Amosite','Crocidolite','Other asbestos type',...(s.asbestos_type?[s.asbestos_type]:[])])].map(t=>`<option value="${esc(t)}" ${EDIT===k.code&&(s.asbestos_type||'')===t?'selected':''}>${esc(t)||'None detected'}</option>`).join('')}</select>`:EDIT!==k.code&&k.status==='ready'?` <span class="hint">${s.asbestos_found===null?'':s.asbestos_found?'Detected'+(s.asbestos_type?' ('+esc(s.asbestos_type)+')':''):'None detected'}</span>`:''}`).join('<br>')}</td><td>${tag(k)}</td><td>${act(k)}</td><td>${notes(k.code)}</td></tr>`).join(''):'<tr><td colspan="6">Nothing in the queue.</td></tr>'}</table></div></div>${monthlyPanel()}`}
+ return `<h2>Lab queue</h2><p class="sub">${done} completed. <button class="s" onclick="showDone=!showDone;render()">${showDone?'Hide':'Show'} completed</button></p><div class="panel"><div class="scroll"><table style="min-width:900px"><tr><th>Kit</th><th>Customer</th><th>Samples</th><th>Status</th><th>Action</th><th>Notes</th></tr>${rows.length?rows.map(k=>`<tr><td class="code"><a href="#" onclick="openKit(${A(k.code)});return false">${esc(k.code)}</a></td><td>${esc(k.name||'–')}<br>${esc(k.email||'')}<br>${esc(k.phone||'')}</td><td>${k.s.sort((a,b)=>a.sample_no-b.sample_no).map(s=>`${s.sample_no}. ${esc(s.location)} (${esc(s.material)})${k.status==='analysis'||EDIT===k.code?` <select id="r${esc(k.code)}_${s.sample_no}" style="width:auto">${[...new Set(['','Chrysotile','Amosite','Crocidolite','Other asbestos type',...(s.asbestos_type?[s.asbestos_type]:[])])].map(t=>`<option value="${esc(t)}" ${EDIT===k.code&&(s.asbestos_type||'')===t?'selected':''}>${esc(t)||'None detected'}</option>`).join('')}</select>`:EDIT!==k.code&&k.status==='ready'?` <span class="hint">${s.asbestos_found===null?'':s.asbestos_found?'Detected'+(s.asbestos_type?' ('+esc(s.asbestos_type)+')':''):'None detected'}</span>`:''}`).join('<br>')}</td><td>${tag(k)}</td><td>${act(k)}</td><td>${notes(k.code)}</td></tr>`).join(''):'<tr><td colspan="6">Nothing in the queue.</td></tr>'}</table></div></div>${monthlyPanel()}`}
 function act(k){const c=A(k.code);
  if(k.status==='registered')return `<button class="s" onclick="adv(${c})">Confirm receipt</button>`;
  if(k.status==='received')return `<button class="s" onclick="adv(${c})">Start analysis</button>`;
@@ -238,3 +238,24 @@ async function labXlsx(){try{await loadLib('vendor/xlsx.min.js')}catch(e){return
  add('Monthly summary',labMonthly(24).reverse().map(r=>({Month:mLabel(r.month),'Kits registered':r.registered,'Received at lab':r.received,'Analysis started':r.analysis,'Results completed (kits)':r.completed,'Samples completed':r.samples,'Samples with asbestos detected':r.detected})));
  add('Completed tests',TL.filter(k=>k.completed_at).map(k=>({'Kit code':k.code,Samples:k.samples,'Samples with asbestos detected':k.detected,Registered:fmtD(k.registered_at),Received:fmtD(k.received_at),Completed:fmtD(k.completed_at),'Month completed':mLabel(mk(k.completed_at))})));
  XLSX.writeFile(wb,'lab-summary-'+new Date().toISOString().slice(0,10)+'.xlsx')}
+
+/* ---------- lab: one kit with its audit trail ---------- */
+async function openKit(c){const r=await rpc('lab_kit_detail',{p_code:c});if(!r)return;if(!r.d)return toast('Kit not found');LV=r.d;window.scrollTo(0,0);render()}
+async function reloadKit(){if(!LV)return;const r=await rpc('lab_kit_detail',{p_code:LV.kit.code});if(r&&r.d){LV=r.d;render()}}
+async function openPdf(p){const w=window.open('','_blank');const r=await sb.storage.from('reports').createSignedUrl(p,300);if(r.error){if(w)w.close();return toast('Could not open the PDF')}if(w)w.location=r.data.signedUrl;else location.assign(r.data.signedUrl)}
+async function addNoteD(){const v=($('#dn').value||'').trim();if(!v)return toast('Type a note first');if(await rpc('lab_add_note',{p_code:LV.kit.code,p_note:v})){toast('Note added');await reloadKit()}}
+const VKIND={results:'Original results PDF',replacement:'Replacement PDF (correction)'};
+function labDetail(){
+ const d=LV,k=d.kit,c=d.customer,dt=t=>t?fmtDT(t):'–',ac=d.activity||[],find=w=>ac.find(x=>x.action==='status: '+w),rec=find('received'),ana=find('analysis'),V=d.versions||[],
+  row=(x,y)=>`<tr><th style="width:200px;text-align:left">${x}</th><td>${y}</td></tr>`,tbl=x=>`<div class="scroll"><table style="min-width:0">${x}</table></div>`;
+ const tl=row('Registered by customer',dt(k.registered_at))+row('Received at the lab',rec?dt(rec.at)+(rec.by?' by '+esc(rec.by):''):'Not yet')+row('Analysis started',ana?dt(ana.at)+(ana.by?' by '+esc(ana.by):''):'Not yet')+row('Results PDF uploaded',V[0]?dt(V[0].at)+(V[0].by?' by '+esc(V[0].by):''):'Not yet');
+ const pdfs=V.length?tbl(`<tr><th>PDF</th><th>Uploaded</th><th>By</th><th></th></tr>`+V.map((v,i)=>`<tr><td>${esc(VKIND[v.kind]||v.kind)}${v.path===d.current_pdf?' <span class="tag ready">Current</span>':''}</td><td>${dt(v.at)}</td><td>${esc(v.by||'')}</td><td><button class="s" style="margin:0" onclick="openPdf(${A(v.path)})">View PDF</button></td></tr>`).join('')):'<p class="hint">No PDF uploaded yet.</p>';
+ const samples=tbl(`<tr><th>Sample</th><th>Location</th><th>Material</th><th>Result</th></tr>`+(d.samples||[]).map(s=>`<tr><td>${s.no}</td><td>${esc(s.location)}</td><td>${esc(s.material)}</td><td>${s.found===null?'Pending':s.found?`<b style="color:#B5141A">Asbestos detected</b>${s.type?' ('+esc(s.type)+')':''}`:'No asbestos detected'}</td></tr>`).join(''));
+ const notes=(d.notes||[]).length?d.notes.map(n=>`<p style="margin:0 0 8px"><b>${esc(n.by||'')}</b> · ${dt(n.at)}<br>${esc(n.note)}</p>`).join(''):'<p class="hint">No notes yet.</p>';
+ const audit=ac.length?tbl(ac.map(x=>`<tr><td style="width:190px">${dt(x.at)}</td><td>${esc(x.action)}</td><td>${esc(x.by||'system')}</td></tr>`).join('')):'<p class="hint">No activity yet.</p>';
+ return `<div class="panel"><button class="s" onclick="LV=null;render()">Back to the lab queue</button><h2 style="margin-top:12px"><span class="code">${esc(k.code)}</span> ${tag({status:k.status})}</h2>${tbl(row('Kit size',k.size+'-sample kit')+(c?row('Customer',esc(c.name||'–'))+row('Email',esc(c.email||''))+row('Phone',esc(c.phone||'')):''))}</div>
+ <div class="panel"><h3>Progress</h3>${tbl(tl)}</div>
+ <div class="panel"><h3>Samples and results</h3>${samples}${k.status==='ready'?`<p><button class="s" onclick="showDone=true;EDIT=${A(k.code)};LV=null;render()">Correct results</button></p>`:''}</div>
+ <div class="panel"><h3>Results PDFs</h3><p class="hint">Every PDF uploaded for this kit is kept, oldest first.</p>${pdfs}</div>
+ <div class="panel"><h3>Notes</h3>${notes}<input id="dn" placeholder="Add a note" style="margin-bottom:6px"><button class="s" onclick="addNoteD()">Add note</button></div>
+ <div class="panel"><h3>Audit trail</h3>${audit}</div>`}
