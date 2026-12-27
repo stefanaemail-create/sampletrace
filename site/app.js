@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=26;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=27;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -70,8 +70,9 @@ addEventListener('popstate',()=>{route=routeFromPath();NAVOPEN=false;render()});
 
 /* ---------- loading data ---------- */
 let VIEWAS=null;const vrole=()=>sess?(sess.role==='admin'&&VIEWAS)||sess.role:null;
-function goArea(){if(VIEWAS)toggleView();else setRoute('main')}
-function toggleView(){VIEWAS=VIEWAS?null:'customer';route='main';ctab='orders';view=null;draft=null;msg='';NAVOPEN=false;window.scrollTo(0,0);load()}
+function matChg(i){const s=$('#m'+i),o=$('#mo'+i);const on=s.value.startsWith('Other');o.style.display=on?'block':'none';if(on)o.focus()}
+function goArea(){if(VIEWAS)setView(null);else setRoute('main')}
+function setView(v){VIEWAS=v||null;route='main';ctab='orders';view=null;draft=null;msg='';NAVOPEN=false;window.scrollTo(0,0);load()}
 async function load(){
  if(sess){try{
   if(vrole()==='customer'){
@@ -81,7 +82,7 @@ async function load(){
     sb.from('customers').select('full_name,phone').eq('user_id',sess.id).maybeSingle()]);
    CK=k.data||[];CORD=o.data||[];PROFILE=p.data||{};
    if(!DEL.name&&PROFILE.full_name)DEL.name=PROFILE.full_name;if(!DEL.phone&&PROFILE.phone)DEL.phone=PROFILE.phone;
-  }else if(sess.role==='lab'){
+  }else if(vrole()==='lab'){
    const[r,n,tl]=await Promise.all([sb.from('lab_queue').select('*'),sb.from('lab_notes').select('*').order('created_at'),sb.rpc('lab_timeline')]);
    LQ=r.data||[];LN=n.data||[];TL=tl.data||[];
   }else await loadAdmin();
@@ -146,12 +147,12 @@ async function prefill(){tried=true;const r=await sb.rpc('kit_info',{p_code:QCOD
 function regForm(){const k=draft,shop=k.ch==='free';
  return `<div class="panel"><h2>Kit <span class="code">${esc(k.code)}</span></h2><p class="sub">${k.size} sample${k.size>1?'s':''}. Tell us where each one was taken.</p>
  <label for="nm">Your full name</label><input id="nm" autocomplete="name" value="${esc(PROFILE.full_name||'')}"><label for="ph">Phone number</label><input id="ph" type="tel" autocomplete="tel" value="${esc(PROFILE.phone||'')}"><label for="ee">Email</label><input id="ee" value="${esc(sess.email)}" disabled>
- ${Array.from({length:k.size},(_,i)=>`<fieldset style="border:1px solid var(--line);border-radius:6px;margin:10px 0"><legend>Sample ${i+1}</legend><label for="l${i}">Location</label><input id="l${i}" placeholder="e.g. Kitchen floor tiles"><label for="m${i}">Material</label><select id="m${i}"><option>Floor tile</option><option>Ceiling board</option><option>Pipe lagging</option><option>Cement sheet</option><option>Other</option></select></fieldset>`).join('')}
+ ${Array.from({length:k.size},(_,i)=>`<fieldset style="border:1px solid var(--line);border-radius:6px;margin:10px 0"><legend>Sample ${i+1}</legend><label for="l${i}">Location</label><input id="l${i}" placeholder="e.g. Kitchen floor tiles"><label for="m${i}">Material</label><select id="m${i}" onchange="matChg(${i})"><option>Floor tile</option><option>Vinyl or lino flooring</option><option>Floor adhesive or bitumen</option><option>Ceiling board</option><option>Textured coating (Artex)</option><option>Ceiling tile</option><option>Wall panel or board</option><option>Cement sheet</option><option>Roof sheet or corrugated cement</option><option>Soffit or fascia</option><option>Gutter or downpipe</option><option>Pipe lagging</option><option>Pipe insulation board</option><option>Boiler or flue</option><option>Loose fill insulation</option><option>Fire door or fire board</option><option>Roofing felt</option><option>Sealant, putty or mastic</option><option>Gasket, rope or tape</option><option>Plaster</option><option>Other (please describe)</option></select><input id="mo${i}" maxlength="80" placeholder="Type the material" style="display:none;margin-top:8px" aria-label="Material (other)"></fieldset>`).join('')}
  <div class="note">${shop?`This kit was free. Pay ${gbp(PRICE[k.size])} now to register it. You’ll be taken to a secure Stripe payment page next.`:'No payment is needed to register this kit.'}</div>
  <button class="p" onclick="finish()">${shop?'Continue to payment':'Register kit'}</button> <button class="s" onclick="draft=null;msg='';render()">Cancel</button><div class="err">${esc(msg)}</div></div>`}
 async function finish(){const k=draft,sm=[],nm=$('#nm').value.trim(),ph=$('#ph').value.trim();
  if(nm.length<2||ph.replace(/\D/g,'').length<7){msg='Enter your full name and a phone number.';return render()}
- for(let i=0;i<k.size;i++){const l=$('#l'+i).value.trim();if(!l){msg='Enter a location for every sample.';return render()}sm.push({location:l,material:$('#m'+i).value})}
+ for(let i=0;i<k.size;i++){const l=$('#l'+i).value.trim();if(!l){msg='Enter a location for every sample.';return render()}let m=$('#m'+i).value;if(m.startsWith('Other')){m=$('#mo'+i).value.trim();if(!m){msg='Type the material for sample '+(i+1)+'.';return render()}}sm.push({location:l,material:m})}
  const r=await rpc('register_kit',{p_code:k.code,p_samples:sm,p_name:nm,p_phone:ph});if(!r)return;
  if(r.d==='invalid'){draft=null;msg='That code isn’t valid or has already been registered.';return render()}
  if(r.d==='locked'){draft=null;msg='Too many attempts. Please wait 15 minutes and try again.';return render()}

@@ -106,7 +106,7 @@ function barCfg(labels,sets,o){o=o||{};
    onClick:(e,els)=>{if(els.length&&o.drill)o.drill(els[0].index)},onHover:(e,els)=>{e.native.target.style.cursor=o.drill&&els.length?'pointer':'default'}}}}
 function adminPost(){
  CHARTS.forEach(c=>{try{c.destroy()}catch(e){}});CHARTS=[];
- if(!(sess&&sess.role==='admin'&&ATAB==='dash'&&!pg&&!printing&&PEND.length))return;
+ if(!(sess&&vrole()==='admin'&&ATAB==='dash'&&!pg&&!printing&&PEND.length))return;
  const todo=PEND.slice();
  loadLib('vendor/chart.min.js').then(()=>{todo.forEach(p=>{const el=document.getElementById(p.id);if(el&&!el.__c){try{CHARTS.push(new Chart(el,p.cfg()));el.__c=1}catch(e){console.error(e)}}})}).catch(()=>toast('The charts could not load. The tables still work.'))}
 const dr=(t)=>i=>{DRILL={t,k:DD.B[i]};render();setTimeout(()=>document.getElementById('drill')?.scrollIntoView({behavior:'smooth',block:'nearest'}),50)};

@@ -1,7 +1,7 @@
 /* Sample Trace – admin area (orders, kits and labels, vouchers, customers, settings, go live). The sales dashboard is in dash.js. */
 let AD={K:[],O:[],R:[],V:[],C:[],S:[],INV:[],P:null},ATAB='dash',ordTab='todo',KF={ch:'all',st:'all',q:''},SEL=new Set(),VSEL=new Set(),CUQ='',CUV=null;
 let GEN={ch:'amazon',size:1,qty:21},VG={mode:'batch',percent:10,qty:10,custom:'',max:'',exp:'',label:''},GL={st:null,txt:'',busy:false},SAVEMSG='';
-const ATABS=[['dash','Sales dashboard'],['orders','Orders'],['kits','Kits and labels'],['vouchers','Vouchers'],['customers','Customers'],['team','Team and users'],['settings','Settings']];
+const ATABS=[['dash','Sales dashboard'],['orders','Orders'],['kits','Kits and labels'],['lookup','Kit lookup'],['vouchers','Vouchers'],['customers','Customers'],['team','Team and users'],['settings','Settings']];
 const KCOLS='code,channel,size,status,owner_id,buyer_email,order_id,created_at,distributed_at,registered_at,paid_at,amount_pence';
 
 async function loadAdmin(){
@@ -18,7 +18,7 @@ async function loadAdmin(){
 function admin(){
  const todo=AD.O.filter(o=>o.status==='paid').length;
  return `<h2>Admin</h2><div class="tabs" role="tablist">${ATABS.map(([k,l])=>`<button class="tab ${ATAB===k?'on':''}" role="tab" aria-selected="${ATAB===k}" onclick="ATAB=${A(k)};render();window.scrollTo(0,0)">${l}${k==='orders'&&todo?` <span class="tag warn">${todo}</span>`:''}</button>`).join('')}</div>`+
-  ({dash:dashboard,orders:ordersTab,kits:kitsTab,vouchers:vouchersTab,customers:customersTab,team:teamTab,settings:settingsTab})[ATAB]()}
+  ({dash:dashboard,orders:ordersTab,kits:kitsTab,lookup:lookupTab,vouchers:vouchersTab,customers:customersTab,team:teamTab,settings:settingsTab})[ATAB]()}
 
 /* ---------- helpers ---------- */
 const csvCell=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
@@ -167,3 +167,35 @@ const kitRows=()=>AD.K.map(k=>({Code:k.code,Channel:CHN[k.channel],Samples:k.siz
 const orderRows=()=>AD.O.map(o=>({Order:o.ref,Date:iso(o.created_at),Customer:o.full_name,Email:o.email,Phone:o.phone,Address:[o.line1,o.line2,o.town,o.postcode].filter(Boolean).join(', '),Items:itemsOf(o),Kits:o.units,Voucher:o.voucher_code||'','Discount (£)':o.discount_pence/100,'Delivery (£)':o.shipping_pence/100,'Total (£)':o.total_pence/100,Status:o.status==='paid'?'To dispatch':'Dispatched',Dispatched:iso(o.dispatched_at)}));
 async function csvKits(){await rpc('log_event',{p_action:'export: kits csv'});downloadCsv('kits',kitRows())}
 async function csvOrders(){await rpc('log_event',{p_action:'export: orders csv'});downloadCsv('orders',orderRows())}
+
+/* ---------- kit lookup (for customer enquiries) ---------- */
+let LK={q:'',res:undefined,busy:false};
+const LKCH={amazon:'Amazon',web:'Website',shop:'B&Q',free:'Free kits (agencies / other)'},LKST={unsold:'Not registered',awaiting_payment:'Registered, awaiting payment',registered:'Registered, waiting for the lab',received:'Received at the lab',analysis:'In analysis',ready:'Results ready'};
+function lookupTab(){
+ const r=LK.res;
+ return `<div class="panel"><h2>Kit lookup</h2><p class="sub">Type or scan a kit code to see everything we hold about it, for customer enquiries.</p>
+ <div class="row"><input id="lkq" class="grow" value="${esc(LK.q)}" placeholder="Kit code, e.g. AB2-V9S" autocapitalize="characters" autocomplete="off" oninput="LK.q=this.value" onkeydown="if(event.key==='Enter')doLookup()"><button class="p" style="margin:0" onclick="doLookup()" ${LK.busy?'disabled':''}>Look up</button></div></div>`+(r===undefined?'':r===null?`<div class="panel"><p><b>No kit found</b> with the code “${esc(LK.q)}”. Check the code and try again.</p></div>`:lookupView(r))}
+async function doLookup(){const q=(LK.q||'').trim();if(!q||LK.busy)return;LK.busy=true;const r=await rpc('admin_kit_lookup',{p_code:q});LK.busy=false;LK.res=r?r.d:undefined;render()}
+function lookupFor(c){LK.q=c;doLookup()}
+function lookupView(r){
+ const k=r.kit,o=r.order,c=r.customer,row=(a,b)=>b===null||b===undefined||b===''?'':`<tr><th style="width:190px;text-align:left">${a}</th><td>${b}</td></tr>`,tbl=x=>`<div class="scroll"><table style="min-width:0">${x}</table></div>`;
+ const dt=t=>t?fmtDT(t):'';
+ const logAt=w=>{const a=(r.activity||[]).find(x=>x.action.toLowerCase().includes(w));return a?dt(a.at):''};
+ let pay='';
+ if(k.channel==='web'&&o)pay=row('Order',esc(o.ref)+' ('+esc(o.status)+')')+row('Paid',dt(o.paid_at)||'Not paid')+row('Kits ordered',esc(itemsOf(o)))+row('Subtotal',gbp(o.subtotal_pence))+row('Discount',o.discount_pence?gbp(o.discount_pence)+(o.voucher_code?' (voucher '+esc(o.voucher_code)+(o.voucher_percent?', '+o.voucher_percent+'%':'')+')':''):'None')+row('Delivery',gbp(o.shipping_pence))+row('Total paid',`<b>${gbp(o.total_pence)}</b>`)+row('Stripe reference',esc(o.stripe_ref));
+ else if(k.channel==='free')pay=row('Payment',k.paid_at?`<b>${gbp(k.amount_pence)}</b> taken ${dt(k.paid_at)}`:'Not paid yet (customer pays when registering)')+row('Stripe reference',esc(k.stripe_ref));
+ else pay=row('Payment','Taken by '+esc(LKCH[k.channel])+' at the point of sale. Nothing is paid on this site.');
+ const dates=row('Code created',dt(k.created_at))+row('Marked as distributed',dt(k.distributed_at)||(k.channel==='web'&&o?'Sent with order (dispatched '+dt(o.dispatched_at)+')':'Not yet'))+(k.channel==='web'&&o?row('Ordered',dt(o.created_at))+row('Dispatched',dt(o.dispatched_at)||'Not yet'):'')+row('Registered by customer',dt(k.registered_at||(k.status!=='unsold'&&k.channel!=='free'?null:null))||(k.status==='unsold'?'Not yet':k.status==='awaiting_payment'?'Started, not paid':''))+row('Received at lab',logAt('received'))+row('Analysis started',logAt('analysis'))+row('Results ready',logAt('ready')||dt(r.report&&r.report.uploaded_at));
+ const who=c?row('Name',esc(c.name))+row('Email',esc(c.email))+row('Phone',esc(c.phone)):row('Customer','No customer has registered this kit yet'+(k.buyer_email?'':'.'))+'';
+ const buyer=row('Buyer email on record',esc(k.buyer_email)||'')+(o?row('Delivery name',esc(o.full_name))+row('Delivery phone',esc(o.phone))+row('Delivery address',addrOf(o)):'');
+ const samples=(r.samples||[]).length?`<div class="scroll"><table><tr><th>Sample</th><th>Location</th><th>Material</th><th>Result</th></tr>${r.samples.map(s=>`<tr><td>${s.no}</td><td>${esc(s.location)}</td><td>${esc(s.material)}</td><td>${s.found===null?'Pending':s.found?`<b style="color:#B5141A">Asbestos detected</b>${s.type?' ('+esc(s.type)+')':''}`:'No asbestos detected'}</td></tr>`).join('')}</table></div>`:'<p class="hint">No samples recorded yet.</p>';
+ const act=(r.activity||[]).length?tbl((r.activity).map(a=>`<tr><td style="width:190px">${dt(a.at)}</td><td>${esc(a.action)}</td><td>${esc(a.by||'system')}</td></tr>`).join('')):'<p class="hint">No activity yet.</p>';
+ const notes=(r.notes||[]).length?(r.notes).map(n=>`<p style="margin:0 0 6px"><b>${esc(n.by||'')}</b> · ${dt(n.at)}<br>${esc(n.note)}</p>`).join(''):'<p class="hint">No lab notes.</p>';
+ const same=(r.same_order_kits||[]).length?`<p class="hint">Other kits in the same order: ${r.same_order_kits.map(x=>`<a href="#" onclick="lookupFor(${A(x)});return false">${esc(x)}</a>`).join(', ')}</p>`:'';
+ return `<div class="panel"><h2><span class="code">${esc(k.code)}</span> <span class="tag">${esc(LKST[k.status]||k.status)}</span></h2>${tbl(row('Channel',esc(LKCH[k.channel]||k.channel))+row('Kit size',k.size+'-sample kit'))}${same}</div>
+ <div class="panel"><h3>Key dates</h3>${tbl(dates)}</div>
+ <div class="panel"><h3>Payment</h3>${tbl(pay)}</div>
+ <div class="panel"><h3>Customer</h3>${tbl(who+buyer)}</div>
+ <div class="panel"><h3>Samples and results</h3>${samples}${r.report?`<p class="hint">Results PDF uploaded ${dt(r.report.uploaded_at)}${r.report.by?' by '+esc(r.report.by):''}.</p>`:'<p class="hint">No results PDF uploaded yet.</p>'}</div>
+ <div class="panel"><h3>Lab notes</h3>${notes}</div>
+ <div class="panel"><h3>Full activity history</h3>${act}</div>`}
