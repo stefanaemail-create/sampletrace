@@ -15,10 +15,17 @@ async function loadAdmin(){
  const err=[o,r,v,c,s,tl].find(x=>x.error);if(err)toast('Some data did not load: '+err.error.message);
  buildEV()}
 
+const ASUB={dash:'Sales, registrations and what needs your attention.',orders:'Website orders to dispatch and dispatched.',kits:'Create codes, print labels, and see where every kit is.',lookup:'Type a kit code to answer a customer enquiry. Every lookup is logged.',vouchers:'Voucher codes and how often they have been used.',customers:'Everyone who has registered a kit or ordered.',team:'Who can sign in to the lab and admin areas.',settings:'Prices, payments and going live.'};
+function attention(){
+ const od=(TL||[]).filter(t=>['received','analysis'].includes(t.status)&&t.received_at&&Date.now()-new Date(t.received_at)>864e5).length,
+  pay=AD.K.filter(k=>k.status==='awaiting_payment').length,todo=AD.O.filter(o=>o.status==='paid').length,
+  stock=AD.K.filter(k=>k.channel==='web'&&k.status==='unsold'&&!k.order_id&&!k.buyer_email).length;
+ const C=[[od,'kits overdue at the lab','Received over 24 hours ago, no results yet.',od?'bad':'',''],[todo,'orders to dispatch','Paid, not yet sent.',todo?'warn':'',"ATAB='orders'"],[pay,'free kits awaiting payment','Registered by agencies, postage not yet paid.',pay?'warn':'',"ATAB='kits';KF.st='awaiting_payment';KF.ch='all'"],[stock,'website codes in stock','Pre-generated codes not yet used for an order.','',"ATAB='kits';KF.st='unsold';KF.ch='web'"]];
+ return `<section class="attn" aria-label="Needs attention"><h2>Needs attention</h2><div class="attg">${C.map(([n,t,s,c,go])=>`<${go?'button':'div'} class="att ${c}" ${go?`onclick="${go};render();window.scrollTo(0,0)"`:''}><span class="an">${n}</span><span class="at">${t}</span><span class="as">${s}</span></${go?'button':'div'}>`).join('')}</div></section>`}
 function admin(){
- const todo=AD.O.filter(o=>o.status==='paid').length;
- return `<h2>Admin</h2><div class="tabs" role="tablist">${ATABS.map(([k,l])=>`<button class="tab ${ATAB===k?'on':''}" role="tab" aria-selected="${ATAB===k}" onclick="ATAB=${A(k)};render();window.scrollTo(0,0)">${l}${k==='orders'&&todo?` <span class="tag warn">${todo}</span>`:''}</button>`).join('')}</div>`+
-  ({dash:dashboard,orders:ordersTab,kits:kitsTab,lookup:lookupTab,vouchers:vouchersTab,customers:customersTab,team:teamTab,settings:settingsTab})[ATAB]()}
+ const todo=AD.O.filter(o=>o.status==='paid').length,t=ATABS.find(x=>x[0]===ATAB)||ATABS[0];
+ return `<div class="adm"><div class="ahead"><div><h1 class="ptitle" style="margin-top:0">${t[1]==='Sales dashboard'?'Dashboard':esc(t[1])}</h1><p class="psub" style="margin-bottom:0">${ASUB[ATAB]||''}</p></div>${MODE==='test'?'<span class="tmode">TEST MODE · payments are not real</span>':''}</div><div class="tabs atabs" role="tablist">${ATABS.map(([k,l])=>`<button class="tab ${ATAB===k?'on':''}" role="tab" aria-selected="${ATAB===k}" onclick="ATAB=${A(k)};render();window.scrollTo(0,0)">${l}${k==='orders'&&todo?` <span class="tag warn">${todo}</span>`:''}</button>`).join('')}</div>`+
+  (ATAB==='dash'?attention():'')+({dash:dashboard,orders:ordersTab,kits:kitsTab,lookup:lookupTab,vouchers:vouchersTab,customers:customersTab,team:teamTab,settings:settingsTab})[ATAB]()+'</div>'}
 
 /* ---------- helpers ---------- */
 const csvCell=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
@@ -132,7 +139,7 @@ function settingsTab(){
  <button class="p" onclick="savePrices()">Save prices</button> <span class="hint">${esc(SAVEMSG)}</span></div>
  <div class="panel"><h2>Export your data</h2><p class="sub">Open in Excel or Google Sheets. Every export is logged.</p><div class="row"><button class="p" style="margin:0" onclick="fullXlsx()">Full Excel workbook</button><button class="s" onclick="csvKits()">Kits (CSV)</button><button class="s" onclick="csvOrders()">Orders (CSV)</button><button class="s" onclick="exportCustomers()">Customers (CSV)</button></div>
  <p class="hint">The workbook has monthly figures, kits, customers, orders, vouchers and the lab timeline. Customer files contain personal data. Keep them secure and delete them when no longer needed.</p></div>
- ${live?'':`<div class="panel"><h2>Delete all test data</h2><p class="sub">Starts a fresh testing session. Deletes every kit and label code, order, sale, sample, result, note and the activity log, and sets voucher usage back to zero. Customer sign-ins, voucher codes, prices and staff accounts are kept. You will need to generate new kit codes afterwards. Only available in test mode. <b>It cannot be undone.</b></p>
+ ${live?'':`<div class="panel dz"><h2>Danger zone: delete all test data</h2><p class="sub">Starts a fresh testing session. Deletes every kit and label code, order, sale, sample, result, note and the activity log, and sets voucher usage back to zero. Customer sign-ins, voucher codes, prices and staff accounts are kept. You will need to generate new kit codes afterwards. Only available in test mode. <b>It cannot be undone.</b></p>
  <label for="rst">Type <b>DELETE</b> to confirm</label><input id="rst" value="${esc(RS.txt)}" autocomplete="off" oninput="RS.txt=this.value;document.getElementById('rsb').disabled=this.value.trim()!=='DELETE'"><button id="rsb" class="danger" ${RS.txt.trim()==='DELETE'?'':'disabled'} onclick="resetTest()">Delete all test data</button></div>`}
  <div class="panel"><h2>Go live <span class="badge ${live?'live':'test'}">${live?'LIVE':'TEST MODE'}</span></h2>${live?'<p>The site is live and taking real payments.</p>':goLive()}</div>`}
 async function savePrices(){const p={};for(const s of [1,2,3,4,5]){const v=Math.round(parseFloat($('#pr'+s).value)*100);if(!(v>=100))return toast('Enter a price of £1 or more for each kit');p[s]=v}
