@@ -73,11 +73,13 @@ function printLabels(){printing={type:'labels',codes:[...SEL]};render();window.s
 async function markDist(){const r=await rpc('mark_distributed',{p_codes:[...SEL]});if(r){toast(r.d+' kit(s) marked as distributed');await load()}}
 
 /* ---------- print sheets ---------- */
+const CHN={amazon:'Amazon',web:'Website',shop:'B&Q',free:'Free kits'},CHL={A:'amazon',W:'web',B:'shop',F:'free'};
+function chName(c){const k=(AD.K||[]).find(x=>x.code===c);return CHN[k&&k.channel||CHL[c[0]]]||''}
 function sheet(){
  const p=printing,u=p.type==='labels'?`https://${SITE}/?code=`:`https://${SITE}/?voucher=`;
  const back=`<div class="noprint panel"><div class="row"><button class="s" onclick="printing=null;render()">Back</button><button class="p" style="margin:0" onclick="window.print()">Print</button><span class="hint" style="margin:0">${p.codes.length} ${p.type==='labels'?'label':'voucher'}${p.codes.length===1?'':'s'}. In the print window choose A4, scale 100% and no headers or footers.</span></div>
  <p class="hint">Scan test: <a href="${esc(u+(p.codes[0]||''))}" target="_blank" rel="noopener">${esc(u+(p.codes[0]||''))}</a></p></div>`;
- if(p.type==='labels')return back+`<div class="sheet">${p.codes.map(c=>`<div class="lbl"><div class="qr" data-u="${esc(u+c)}"></div><div class="lt"><img src="logo-print.png" alt=""><b>Scan to register</b><span class="lc">${esc(c)}</span><span>No camera? Go to ${SITE}, choose “Register it” and type the code.</span></div></div>`).join('')}</div>`;
+ if(p.type==='labels')return back+`<div class="sheet">${p.codes.map(c=>`<div class="lbl"><div class="qr" data-u="${esc(u+c)}"></div><div class="lt"><span class="lh">Sample<i>Trace</i> – ${esc(chName(c))}</span><b>Scan to register</b><span class="lc">${esc(c)}</span><span>No camera? Go to ${SITE}, choose “Register it” and type the code.</span></div></div>`).join('')}</div>`;
  const info=Object.fromEntries(AD.V.map(v=>[v.code,v]));
  return back+`<div class="vsheet">${p.codes.map(c=>{const v=info[c]||{};return `<div class="vcard"><div class="qr" data-u="${esc(u+c)}"></div><div class="vt"><img src="logo-print.png" alt=""><span class="big">${esc(v.percent||'')}% off</span><span>your next Sample Trace test kit</span><span class="vc">${esc(c)}</span><span>Scan, or enter this code at checkout on ${SITE}.${v.expires_at?' Valid until '+iso(v.expires_at)+'.':''}</span></div></div>`}).join('')}</div>`}
 

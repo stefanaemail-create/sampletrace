@@ -89,7 +89,7 @@ tr.tot td{font-weight:650;border-top:2px solid var(--line)}
 .lbl{width:63.5mm;height:38.1mm;padding:2.5mm 3mm;display:flex;gap:3mm;align-items:center;border:1px dashed var(--line);overflow:hidden;break-inside:avoid;background:#fff;color:#000}
 .qr{width:23mm;flex:none}.qr svg{width:100%;height:auto;display:block}
 .lt{display:flex;flex-direction:column;gap:.8mm;font-size:7pt;line-height:1.25}.lt b{font-size:8.5pt}
-.lt img{height:6mm;width:auto;align-self:flex-start}
+.lt img{height:6mm;width:auto;align-self:flex-start}.lt .lh{font-size:9pt;font-weight:800;color:#20252B;white-space:nowrap}.lt .lh i{font-style:normal;color:#E10B0B}
 .lc{font:700 12pt ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em}
 .vsheet{display:grid;grid-template-columns:repeat(2,94mm);grid-auto-rows:54mm;justify-content:center;page:v}
 .vcard{width:94mm;height:54mm;padding:4mm;display:flex;gap:4mm;align-items:center;border:1px dashed var(--line);overflow:hidden;break-inside:avoid;background:#fff;color:#000}
