@@ -36,9 +36,14 @@ const addrOf=o=>[o.line1,o.line2,o.town,o.postcode].filter(Boolean).map(esc).joi
 const itemsOf=o=>(o.lines||[]).map(l=>`${l.qty} × ${l.size}-sample kit`).join(', ');
 
 /* ---------- orders ---------- */
+function royalMailCsv(){
+ const L=AD.O.filter(o=>o.status==='paid');if(!L.length)return toast('No orders waiting to be dispatched');
+ downloadCsv('royal-mail-orders',L.map(o=>({'Order reference':o.ref,'Recipient name':o.full_name,'Address line 1':o.line1,'Address line 2':o.line2||'','City':o.town,'Postcode':o.postcode,'Country':'United Kingdom','Phone':o.phone,'Email':o.email,'Contents':itemsOf(o)})));
+ rpc('log_event',{p_action:'export: royal mail csv'})}
 function ordersTab(){
  const L=AD.O.filter(o=>ordTab==='all'||(ordTab==='todo'&&o.status==='paid')||(ordTab==='sent'&&o.status==='dispatched'));
  return `<div class="chips" style="margin-bottom:14px">${[['todo','To dispatch'],['sent','Dispatched'],['all','All']].map(([k,l])=>`<button class="chip ${ordTab===k?'on':''}" aria-pressed="${ordTab===k}" onclick="ordTab=${A(k)};render()">${l}</button>`).join('')}</div>
+ <div class="row" style="margin:-4px 0 14px"><button class="s" onclick="royalMailCsv()">Download Royal Mail file (orders to dispatch)</button><span class="hint" style="margin:0">Import it into Royal Mail Click &amp; Drop to print labels in one go.</span></div>
  ${L.length?L.map(orderAdmin).join(''):'<div class="panel"><p class="empty">No orders in this view.</p></div>'}`}
 function orderAdmin(o){
  const paid=o.status==='paid',codes=AD.K.filter(k=>k.order_id===o.id).map(k=>k.code);

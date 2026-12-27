@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=34;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=35;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -134,14 +134,14 @@ function customer(){
  <p class="csub" style="margin-top:18px">Questions about a kit? Email hello@sampletrace.co.uk and quote the kit code.</p></div>`}
 async function regKit(c){QCODE=c;msg='';await prefill();render();window.scrollTo({top:0,behavior:'smooth'})}
 function banner(){
- if(ORDERED)return `<div class="note ok" style="margin:0 0 12px;"><div>Thank you for your order <b>${esc(ORDERED)}</b>. We’re confirming your payment and have emailed you a receipt. It will appear under My orders in a few seconds.</div></div>`;
+ if(ORDERED)return `<div class="note ok" style="margin:0 0 12px;"><div>Thank you for your order. We’re confirming your payment and have emailed you a receipt. It will appear under My orders in a few seconds.</div></div>`;
  if(CANCELLED)return `<div class="note" style="margin:0 0 12px">Your payment wasn’t completed and you haven’t been charged. Your basket is below if you’d like to try again.</div>`;
  if(PAID)return `<div class="note ok" style="margin:0 0 12px">Thank you. Your payment is being confirmed and your kit status will update in a few seconds.<br><b>What to do next:</b> follow the leaflet in your kit, collect your samples and post them to our laboratory. Postage to the lab is free. Open your kit below to see the full steps.</div>`;
  if(UNPAID)return `<div class="note" style="margin:0 0 12px">Payment wasn’t completed. You can pay any time from My kits.</div>`;
  return ''}
 function orderCard(o){
  const st=o.status==='dispatched'?`<span class="tag ready">Dispatched ${fmtD(o.dispatched_at)}</span>`:`<span class="tag warn">Being prepared</span>`;
- return `<div class="order"><h3>${esc(o.ref)} ${st}</h3><p class="sub" style="margin:0 0 6px">Ordered ${fmtD(o.paid_at||o.created_at)}</p><div>${(o.lines||[]).map(l=>`${l.qty} × ${l.size}-sample kit`).join('<br>')}</div>
+ return `<div class="order"><h3>Order placed ${fmtD(o.paid_at||o.created_at)} ${st}</h3><div>${(o.lines||[]).map(l=>`${l.qty} × ${l.size}-sample kit`).join('<br>')}</div>
  <dl class="kv"><dt>Total</dt><dd>${gbp(o.total_pence)}${o.discount_pence>0?` (voucher ${esc(o.voucher_code)} saved ${gbp(o.discount_pence)})`:''}</dd></dl>
  ${orderKits(o)}${o.status==='dispatched'?'<p class="hint">Your kit is on its way. When it arrives, register it so we know where each sample was taken.</p>':'<p class="hint">We’ll email you as soon as it’s dispatched.</p>'}</div>`}
 function orderKits(o){const L=CK.filter(k=>k.order_id===o.id);if(!L.length)return '';
@@ -228,7 +228,7 @@ async function checkoutWeb(){
  const k=cartKey(),vOk=QUOTE&&QUOTE.key===k&&QUOTE.voucher_code?QUOTE.voucher_code:'';
  const r=await fnCall({action:'web',lines:cartLines(),voucher:vOk,delivery:d});busy=false;
  if(r.error){shopMsg=r.error;return render()}
- if(r.data.free){CART={1:0,2:0,3:0,4:0,5:0};QUOTE=null;toast('Thank you. Your order '+r.data.ref+' is confirmed.');await load();return}
+ if(r.data.free){CART={1:0,2:0,3:0,4:0,5:0};QUOTE=null;toast('Thank you. Your order is confirmed.');await load();return}
  location.assign(r.data.url)}
 
 /* ---------- lab ---------- */
