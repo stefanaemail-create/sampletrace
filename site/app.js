@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=31;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=32;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -72,6 +72,7 @@ addEventListener('popstate',()=>{route=routeFromPath();NAVOPEN=false;render()});
 let VIEWAS=null;const vrole=()=>sess?(sess.role==='admin'&&VIEWAS)||sess.role:null;
 function matChg(i){const s=$('#m'+i),o=$('#mo'+i);const on=s.value.startsWith('Other');o.style.display=on?'block':'none';if(on)o.focus()}
 function goArea(){if(VIEWAS)setView(null);else setRoute('main')}
+const staffUI=()=>!!sess&&!pg&&(vrole()==='lab'||vrole()==='admin')&&(route==='main'||route==='signin');
 function setView(v){VIEWAS=v||null;NEWREG=null;LV=null;route='main';ctab='orders';view=null;draft=null;msg='';NAVOPEN=false;window.scrollTo(0,0);load()}
 async function load(){
  if(sess){try{
@@ -97,10 +98,10 @@ function render(){
  $('#banner').textContent=MODE==='test'?'TEST MODE: payments are not real. Test data will be cleared before launch.':'';
  $('#nav-host').innerHTML=siteNav();
  const dash=sess&&(route==='main'||route==='signin'),mk=!pg&&!printing&&ready&&route!=='register'&&!dash;
- $('#app').className=mk?'site':sess&&vrole()==='admin'&&!pg&&!printing?'wide':'';
+ $('#app').className=mk?'site':sess&&(vrole()==='admin'||vrole()==='lab')&&!pg&&!printing?'wide':'';
  if(!printing)document.title=BASETITLE;
  $('#app').innerHTML=pg?page():printing?sheet():!ready?'<p class="sub" style="padding:24px">Loading…</p>':route==='register'?regPage():dash?({customer,admin,lab})[vrole()]():sitePage(route);
- $('#foot').innerHTML=siteFoot();
+ $('#foot').innerHTML=staffUI()?`<div class="sfoot">Sample Trace · build ${BUILD}</div>`:siteFoot();
  if(printing&&!pg)drawQR();
  if(typeof adminPost==='function')adminPost();
 }
@@ -212,6 +213,7 @@ async function checkoutWeb(){
 /* ---------- lab: queue ---------- */
 let LTAB=null,LSEL=new Set(),RECENT=[],RES=null,SHOWC=false;
 const H24=864e5,STG=[['registered','To receive'],['received','Received'],['analysis','In analysis'],['ready','Completed']];
+const shortName=n=>{const p=String(n||'').trim().split(/\s+/).filter(Boolean);return p.length<2?(p[0]||'–'):p[0]+' '+p[p.length-1][0].toUpperCase()+'.'};
 const fmtDur=ms=>{const h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4);return h>0?h+'h '+String(m).padStart(2,'0')+'m':m+'m'};
 const fmtShort=t=>t?new Date(t).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'–';
 function labKits(){const g={},T={};TL.forEach(t=>T[t.code]=t);
@@ -229,9 +231,9 @@ function lab(){if(LV)return labDetail();
  const bulk=tab==='registered'||tab==='received',selN=list.filter(k=>LSEL.has(k.code)).length;
  const act=k=>k.status==='registered'?`<button class="s" onclick="advMany([${A(k.code)}])">Confirm receipt</button>`:k.status==='received'?`<button class="s" onclick="advMany([${A(k.code)}])">Start analysis</button> <button class="p" style="margin:0" onclick="openKit(${A(k.code)})">Open kit</button>`:`<button class="p" style="margin:0" onclick="openKit(${A(k.code)})">Open kit</button>`;
  const when=k=>fmtShort(tab==='registered'?k.reg:tab==='ready'?k.done:k.rec);
- const rows=list.map(k=>`<tr>${bulk?`<td style="width:34px"><input type="checkbox" aria-label="Select ${esc(k.code)}" ${LSEL.has(k.code)?'checked':''} onchange="selK(${A(k.code)},this.checked)"></td>`:''}<td class="code"><a href="#" onclick="openKit(${A(k.code)});return false">${esc(k.code)}</a></td><td>${esc(k.name||'–')}</td><td>${k.n} sample${k.n>1?'s':''}</td><td>${when(k)}</td><td>${chipH(k)}</td><td style="text-align:right;white-space:nowrap">${act(k)}</td></tr>`).join('');
- const cards=list.map(k=>{const d=dueState(k);return `<div class="lcard ${d?d.c:''}"><div class="lch"><a class="code" href="#" onclick="openKit(${A(k.code)});return false">${esc(k.code)}</a>${chipH(k)}</div><div>${esc(k.name||'–')}</div><div class="hint" style="margin:2px 0 12px">${k.n} sample${k.n>1?'s':''} · ${tab==='registered'?'registered':tab==='ready'?'completed':'received'} ${when(k)}</div>${act(k)}</div>`}).join('');
- return `<h2>Lab queue</h2>
+ const rows=list.map(k=>`<tr>${bulk?`<td style="width:34px"><input type="checkbox" aria-label="Select ${esc(k.code)}" ${LSEL.has(k.code)?'checked':''} onchange="selK(${A(k.code)},this.checked)"></td>`:''}<td class="code"><a href="#" onclick="openKit(${A(k.code)});return false">${esc(k.code)}</a></td><td>${esc(shortName(k.name))}</td><td>${k.n} sample${k.n>1?'s':''}</td><td>${when(k)}</td><td>${chipH(k)}</td><td style="text-align:right;white-space:nowrap">${act(k)}</td></tr>`).join('');
+ const cards=list.map(k=>{const d=dueState(k);return `<div class="lcard ${d?d.c:''}"><div class="lch"><a class="code" href="#" onclick="openKit(${A(k.code)});return false">${esc(k.code)}</a>${chipH(k)}</div><div>${esc(shortName(k.name))}</div><div class="hint" style="margin:2px 0 12px">${k.n} sample${k.n>1?'s':''} · ${tab==='registered'?'registered':tab==='ready'?'completed':'received'} ${when(k)}</div>${act(k)}</div>`}).join('');
+ return `<h2 class="ptitle">Lab queue</h2><p class="psub">Receive parcels, track the 24-hour deadline and upload results.</p>
  <div class="rcv"><label for="rc">Receive a parcel: scan or type the kit code, then press Enter</label><div class="row"><input id="rc" class="grow" placeholder="e.g. AB2-V9S" autocomplete="off" autocapitalize="characters" onkeydown="if(event.key==='Enter')receiveCode()"><button class="p" style="margin:0" onclick="receiveCode()">Receive</button></div>${RECENT.length?`<p class="ok">✓ Received: ${RECENT.map(r=>esc(r.code)+' at '+r.t).join(' · ')}</p>`:''}</div>
  <div class="dls"><div class="dl red"><b>${over}</b>Overdue (past 24 hours)</div><div class="dl amb"><b>${soon}</b>Due within 4 hours</div><div class="dl grn"><b>${ok}</b>On track</div></div>
  <div class="chips" role="tablist" aria-label="Stage" style="margin-bottom:12px">${STG.map(([s,l])=>`<button class="chip ${tab===s?'on':''}" role="tab" aria-selected="${tab===s}" onclick="LTAB=${A(s)};LSEL.clear();render()">${l} <span class="cnt">${by[s].length}</span></button>`).join('')}</div>
@@ -282,8 +284,8 @@ function labDetail(){
  const stepsD=[['Registered',k.registered_at,''],['Received at the lab',rec&&rec.at,rec&&rec.by?' by '+rec.by:''],['In analysis',ana&&ana.at,ana&&ana.by?' by '+ana.by:''],['Results uploaded',V[0]&&V[0].at,V[0]&&V[0].by?' by '+V[0].by:'']],cur=stepsD.findIndex(s=>!s[1]);
  const prog=`<div class="lsteps" aria-label="Progress">${stepsD.map((s,i)=>`<div><i class="${s[1]?'d':i===cur?'c':''}"></i><b>${s[0]}</b><span>${s[1]?esc(fmtShort(s[1])+s[2]):'Not yet'}</span></div>`).join('')}</div>`;
  const next=k.status==='registered'?`<button class="p" onclick="advMany([${A(k.code)}])">Confirm receipt</button>`:k.status==='received'?`<button class="p" onclick="advMany([${A(k.code)}])">Start analysis</button>`:'';
- const head=`<a href="#" class="back" onclick="LV=null;RES=null;render();return false">← Back to the lab queue</a><div class="lhead"><h2 class="code">${esc(k.code)}</h2>${tag({status:k.status})}${ds?`<span class="dchip ${ds.c}">${ds.t}</span>`:''}</div>
- <p class="sub">${c?esc(c.name||'–')+' · ':''}${k.size}-sample kit · <button class="lk" onclick="SHOWC=!SHOWC;render()">${SHOWC?'Hide':'Show'} phone and email</button></p>${SHOWC&&c?`<p class="sub">${esc(c.email||'')} · ${esc(c.phone||'')}</p>`:''}${prog}${next?`<p>${next}</p>`:''}`;
+ const head=`<a href="#" class="back" onclick="LV=null;RES=null;render();return false">← Back to the lab queue</a><div class="lhead"><h1 class="code">${esc(k.code)}</h1>${tag({status:k.status})}${ds?`<span class="dchip ${ds.c}">${ds.t}</span>`:''}</div>
+ <p class="sub">${c?esc(shortName(c.name))+' · ':''}${k.size}-sample kit · <button class="lk" onclick="SHOWC=!SHOWC;render()">${SHOWC?'Hide':'Show'} phone and email</button></p>${SHOWC&&c?`<p class="sub">${esc(c.email||'')} · ${esc(c.phone||'')}</p>`:''}${prog}${next?`<p>${next}</p>`:''}`;
  const sampleRead=tbl(`<tr><th>Sample</th><th>Location</th><th>Material</th><th>Result</th></tr>`+(d.samples||[]).map(s=>`<tr><td>${s.no}</td><td>${esc(s.location)}</td><td>${esc(s.material)}</td><td>${s.found===null?'Pending':s.found?`<b style="color:#B5141A">Asbestos detected</b>${s.type?' ('+esc(s.type)+')':''}`:'No asbestos detected'}</td></tr>`).join(''));
  const types=t=>[...new Set(['Chrysotile','Amosite','Crocidolite','Other asbestos type',...(t?[t]:[])])];
  const entry=(d.samples||[]).map(s=>{const x=RES.v[s.no]||{found:null,type:''};return `<div class="rsamp"><b>Sample ${s.no}: ${esc(s.location)}</b><div class="hint" style="margin:0 0 10px">${esc(s.material)}</div><div class="row"><button class="tg ${x.found===false?'on':''}" aria-pressed="${x.found===false}" onclick="setFound(${s.no},false)">None detected</button><button class="tg bad ${x.found===true?'on':''}" aria-pressed="${x.found===true}" onclick="setFound(${s.no},true)">Asbestos detected</button><select aria-label="Asbestos type, sample ${s.no}" ${x.found?'':'disabled'} onchange="setType(${s.no},this.value)" style="width:auto;margin:0"><option value="">${x.found?'Choose type…':'Type: not needed'}</option>${types(x.type).map(t=>`<option ${x.type===t?'selected':''}>${esc(t)}</option>`).join('')}</select></div></div>`}).join('');
@@ -296,4 +298,4 @@ function labDetail(){
  const audit=ac.length?tbl(ac.map(x=>`<tr><td style="width:190px">${dt(x.at)}</td><td>${esc(x.action)}</td><td>${esc(x.by||'system')}</td></tr>`).join('')):'<p class="hint">No activity yet.</p>';
  const entering=(k.status==='analysis'&&RES.mode==='new')||(k.status==='ready'&&RES.mode==='fix');
  const main=(entering?`<div class="panel"><h3>${fx?'Correct results':'Enter results'}</h3><p class="hint" style="margin-top:0">Take each result from the lab PDF.</p>${entry}</div>${pdfBox}`:`<div class="panel"><h3>Samples and results</h3>${sampleRead}${k.status==='ready'?`<p><button class="s" onclick="startFix()">Correct results</button></p>`:''}</div>`)+`<div class="panel"><h3>Results PDFs</h3><p class="hint" style="margin-top:0">Every PDF uploaded for this kit is kept, oldest first.</p>${pdfs}</div><div class="panel"><h3>Notes</h3>${notes}<div class="row"><input id="dn" class="grow" placeholder="Add a note" aria-label="Add a note"><button class="s" style="margin:0" onclick="addNoteD()">Add note</button></div></div><div class="panel"><h3>Audit trail</h3>${audit}</div>`;
- return `<div class="panel">${head}</div><div class="lwrap"><div class="lmain">${main}</div>${entering?aside:''}</div>`}
+ return `<div class="lhd">${head}</div><div class="lwrap"><div class="lmain">${main}</div>${entering?aside:''}</div>`}

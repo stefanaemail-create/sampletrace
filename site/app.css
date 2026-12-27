@@ -282,3 +282,12 @@ footer{background:#fff;color:#55555B;border-top:2px solid #2B2B2E;margin-top:40p
 .pdfdrop{border:2px dashed #8D96A0;border-radius:12px;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#FBFBFC;position:relative}.filebtn{display:inline-block;border:1px solid #20252B;border-radius:8px;padding:11px 16px;font-weight:600;cursor:pointer;background:#fff}
 .lsum{border-radius:10px;padding:10px 12px;margin:0 0 8px;background:#F6F7F8}.lsum.ok{background:#E8F6EE;color:inherit;font-weight:400;margin:0 0 8px}.lsum.bad{background:#FDECEC}.lsum span{font-weight:700}.lsum.ok span{color:#17502F}.lsum.bad span{color:#8F1016}
 .ckl{display:flex;gap:10px;align-items:flex-start;margin:14px 0;line-height:1.4}.ckl input{width:22px;height:22px;margin:1px 0 0;flex:none}.lbig{width:100%;min-height:54px;font-size:18px;font-weight:800}
+
+/* lab and admin look, as in the design preview */
+.ptitle{font-size:34px;font-weight:800;letter-spacing:-.5px;margin:6px 0 4px}.psub{margin:0 0 20px;color:#4A525B;font-size:16px}
+.rcv button.p{background:#20252B;border-color:#20252B;color:#fff}.rcv button.p:hover{background:#000}
+.ltab{border-radius:14px;padding:0;overflow:hidden}.ltab .scroll{margin:0}.ltab table{width:100%;border-collapse:collapse}.ltab th{background:#F6F7F8;color:#3B424A;font-size:14px;padding:12px 16px;text-align:left}.ltab td{padding:14px 16px;border-top:1px solid var(--line)}.ltab td.code a{font-size:17px;font-weight:800}
+.lhd{margin:0 0 6px}.lhd .lhead h1{margin:0;font-size:34px;font-weight:800;letter-spacing:1px}.lhd .back{font-size:16px}
+.staffwho{margin-left:auto}.sfoot{max-width:1180px;margin:30px auto 0;padding:16px 24px;color:#6B737C;font-size:13px;border-top:1px solid #E3E5E8}
+.hwrap:has(.staffwho){justify-content:space-between}
+@media (max-width:640px){#who.staffwho{display:flex!important;order:4;flex-basis:100%;flex-wrap:wrap;justify-content:flex-start;gap:8px}#who.staffwho .me{max-width:100%}}

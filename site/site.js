@@ -16,12 +16,12 @@ const lowPrice=()=>{const v=[1,2,3,4,5].map(s=>PRICE[s]).filter(Boolean);return 
 function goto(r){NAVOPEN=false;setRoute(r);window.scrollTo(0,0)}
 function orderNow(){if(sess){INTENT='';setRoute('main');setTimeout(()=>{const e=document.getElementById('shop');if(e)e.scrollIntoView({behavior:'smooth'})},60)}else{INTENT='order';goto('signin')}}
 function siteNav(){
- const items=NAV.map(([r,l])=>{const lab=r==='main'&&sess?'My account':l,on=(r==='main'&&(route==='main'||(route==='signin'&&sess)))||route===r;return `<a href="/${r==='main'?'':r}" class="${on?'on':''}" ${on?'aria-current="page"':''} onclick="goto(${A(r)});return false">${lab}</a>`}).join('');
+ const staff=staffUI(),items=staff?'':NAV.map(([r,l])=>{const lab=r==='main'&&sess?'My account':l,on=(r==='main'&&(route==='main'||(route==='signin'&&sess)))||route===r;return `<a href="/${r==='main'?'':r}" class="${on?'on':''}" ${on?'aria-current="page"':''} onclick="goto(${A(r)});return false">${lab}</a>`}).join('');
  const who=sess?`${sess.role==='admin'?`<div class="vsw" role="group" aria-label="Switch view">${[[null,'Admin'],['lab','Lab'],['customer','Customer']].map(([v,l])=>`<button class="${(VIEWAS||null)===v?'on':''}" aria-pressed="${(VIEWAS||null)===v}" onclick="setView(${v?A(v):'null'})">${l}</button>`).join('')}</div>`:''}<span class="me">${esc(sess.email)}${sess.role!=='customer'?` <i>${esc(VIEWAS?'viewing as '+VIEWAS:sess.role)}</i>`:''}</span><button class="hb" onclick="signOut()">Sign out</button>`
   :`<button class="hb solid" onclick="orderNow()">Order a kit</button><button class="hb" onclick="INTENT='';goto('signin')">Sign in</button>`;
  return `<div class="hwrap"><a class="brand" href="/" onclick="goto('main');return false" aria-label="Sample Trace home"><img src="logo-dark.png" alt="Sample Trace" height="40"></a>
- <button class="burger" aria-expanded="${NAVOPEN}" aria-controls="nav" onclick="NAVOPEN=!NAVOPEN;render()"><span></span><span></span><span></span><em class="sr">Menu</em></button>
- <nav id="nav" class="${NAVOPEN?'open':''}" aria-label="Main">${items}</nav><div id="who">${who}</div></div>`}
+ ${staff?'':`<button class="burger" aria-expanded="${NAVOPEN}" aria-controls="nav" onclick="NAVOPEN=!NAVOPEN;render()"><span></span><span></span><span></span><em class="sr">Menu</em></button>
+ <nav id="nav" class="${NAVOPEN?'open':''}" aria-label="Main">${items}</nav>`}<div id="who" class="${staff?'staffwho':''}">${who}</div></div>`}
 function siteFoot(){
  const lnk=(r,l)=>`<a href="/${r}" onclick="goto(${A(r)});return false">${l}</a>`,leg=k=>`<a href="#" onclick="pg=${A(k)};render();window.scrollTo(0,0);return false">${PAGES[k][0]}</a>`;
  return `<div class="fwrap"><div class="fgrid"><div><img src="logo-dark.png" alt="Sample Trace" height="34"><p>Asbestos test kits. Take a sample safely, post it to our laboratory and see your results online.</p></div>
