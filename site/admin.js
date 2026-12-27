@@ -73,8 +73,8 @@ function printLabels(){printing={type:'labels',codes:[...SEL]};render();window.s
 async function markDist(){const r=await rpc('mark_distributed',{p_codes:[...SEL]});if(r){toast(r.d+' kit(s) marked as distributed');await load()}}
 
 /* ---------- print sheets ---------- */
-const CHN={amazon:'Amazon',web:'Website',shop:'B&Q',free:'Free kits'},CHL={A:'amazon',W:'web',B:'shop',F:'free'};
-function chName(c){const k=(AD.K||[]).find(x=>x.code===c);return CHN[k&&k.channel||CHL[c[0]]]||''}
+const LBLCH={amazon:'Amazon',web:'Website',shop:'B&Q',free:'Free kits'},LBLPRE={A:'amazon',W:'web',B:'shop',F:'free'};
+function chName(c){const k=(AD.K||[]).find(x=>x.code===c);return LBLCH[k&&k.channel||LBLPRE[c[0]]]||''}
 function sheet(){
  const p=printing,u=p.type==='labels'?`https://${SITE}/?code=`:`https://${SITE}/?voucher=`;
  const back=`<div class="noprint panel"><div class="row"><button class="s" onclick="printing=null;render()">Back</button><button class="p" style="margin:0" onclick="window.print()">Print</button><span class="hint" style="margin:0">${p.codes.length} ${p.type==='labels'?'label':'voucher'}${p.codes.length===1?'':'s'}. In the print window choose A4, scale 100% and no headers or footers.</span></div>
