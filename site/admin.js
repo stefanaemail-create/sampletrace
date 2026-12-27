@@ -66,15 +66,20 @@ function orderAdmin(o){
  <dt>Kit codes</dt><dd class="code">${codes.length?codes.map(esc).join(', '):'–'}</dd></dl>
  <div class="row">${codes.length?`<button class="s" onclick="printing={type:'labels',codes:${A(codes.join(','))}.split(',')};render();window.scrollTo(0,0)">Print label${codes.length>1?'s':''}</button>`:''}
  ${paid?`<button class="p" style="margin:0" onclick="dispatchOrder(${A(o.id)})">Mark dispatched and email customer</button>`:o.status==='dispatched'?`<button class="s" onclick="resendDispatch(${A(o.id)})">Resend dispatch email</button>`:''}
+ ${['paid','awaiting_address'].includes(o.status)?`<button class="s" onclick="editAddr(${A(o.id)})">${o.status==='awaiting_address'?'Add delivery address':'Edit address'}</button>`:''}
  ${o.total_pence>0&&['paid','dispatched'].includes(o.status)?(RFC===o.id?`<button class="p" style="margin:0;background:#B5141A;color:#fff" onclick="doRefund(${A(o.id)})">Yes, refund ${gbp(o.total_pence)} to the customer’s card</button><button class="s" onclick="RFC=null;render()">Cancel</button>`:`<button class="s" onclick="RFC=${A(o.id)};render()">Refund…</button>`):''}</div>
- ${paid?'<p class="hint">The kit codes were created automatically when the customer paid. Print the labels, stick them on the kits, then mark the order dispatched.</p>':''}</div>`}
+ ${ADE&&ADE.id===o.id?addrForm():''}${o.status==='awaiting_address'?'<p class="hint">We have no delivery address for this customer (the original kit was not a website order). Contact them, then add the address here and the order moves to “To dispatch”.</p>':''}${paid?'<p class="hint">The kit codes were created automatically when the customer paid. Print the labels, stick them on the kits, then mark the order dispatched.</p>':''}</div>`}
 async function dispatchOrder(id){
  if(!await rpc('admin_dispatch_order',{p_order:id}))return;
- const r=await fnCall({action:'dispatch',order_id:id});toast(r.error?'Marked as dispatched, but the email failed: '+r.error:'Dispatched. The customer has been emailed.');await load()}
+ const r=await opsCall({action:'dispatch_email',order_id:id});toast(r.error||r.data&&r.data.sent===false?'Marked as dispatched, but the email failed':'Dispatched. The customer has been emailed.');await load()}
 async function doRefund(id){RFC=null;toast('Refunding…');const r=await opsCall({action:'refund',order_id:id});toast(r.error?'Refund failed: '+r.error:'Refunded through Stripe and the customer has been emailed.');await load()}
 async function refundKit(c){if(!confirm('Refund the payment for kit '+c+' through Stripe?'))return;const r=await opsCall({action:'refund',code:c});toast(r.error?'Refund failed: '+r.error:'Refunded through Stripe.');await load();if(typeof lookupFor==='function')lookupFor(c)}
 async function resendResults(c){const r=await opsCall({action:'resend_results',code:c});toast(r.error?r.error:'Results email sent to the customer.')}
-async function resendDispatch(id){const r=await fnCall({action:'dispatch',order_id:id});toast(r.error?'Email failed: '+r.error:'Dispatch email sent again.')}
+async function resendDispatch(id){const r=await opsCall({action:'dispatch_email',order_id:id});toast(r.error||r.data&&r.data.sent===false?'Email failed':'Dispatch email sent again.')}
+var ADE=null;
+function editAddr(id){const o=AD.O.find(x=>x.id===id);ADE={id,name:o.full_name||'',phone:o.phone||'',line1:o.line1||'',line2:o.line2||'',town:o.town||'',postcode:o.postcode||'',err:''};render()}
+function addrForm(){const f=(k,l)=>`<label>${l}</label><input value="${esc(ADE[k])}" oninput="ADE.${k}=this.value">`;return `<div class="panel" style="margin-top:10px">${f('name','Recipient name')}${f('phone','Phone')}${f('line1','Address line 1')}${f('line2','Address line 2')}${f('town','Town or city')}${f('postcode','Postcode')}<div class="err">${esc(ADE.err)}</div><button class="p" onclick="saveAddr()">Save address</button> <button class="s" onclick="ADE=null;render()">Cancel</button></div>`}
+async function saveAddr(){const e=ADE;const r=await sb.rpc('admin_set_order_address',{p_order:e.id,p_name:e.name,p_phone:e.phone,p_line1:e.line1,p_line2:e.line2,p_town:e.town,p_postcode:e.postcode});if(r.error){e.err=r.error.message;return render()}ADE=null;toast('Address saved');await load()}
 
 /* ---------- kits and labels ---------- */
 const KST=[['all','All'],['unsold','Not yet used'],['awaiting_payment','Awaiting payment'],['registered','Registered'],['lab','At the lab'],['ready','Results ready'],['undist','Not yet distributed']];
