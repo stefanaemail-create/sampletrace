@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=41;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=42;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20,9 +20,9 @@ let CK=[],CORD=[],PROFILE={},LQ=[],LN=[],TL=[],LV=null,cf='all',ctab='kits';
 const BASETITLE=document.title;
 let CART={1:0,2:0,3:0,4:0,5:0},VOUCHER=(qp.get('voucher')||'').toUpperCase(),VBAD='',QUOTE=null,qT=null,DEL={name:'',phone:'',line1:'',line2:'',town:'',postcode:''},shopMsg='',busy=false;
 const ORDERED=qp.get('ordered'),CANCELLED=qp.get('cancelled'),PAID=qp.get('paid'),UNPAID=qp.get('unpaid');
-let QCODE=normCode(qp.get('code')||''),tried=false,DLINK=null;
+let OPENKIT=normCode(qp.get('kit')||''),QCODE=normCode(qp.get('code')||''),tried=false,DLINK=null;
 const ROUTES=['register','how','kits','faq','about','contact','signin'];
-const routeFromPath=()=>{const m=(location.pathname.split('/')[1]||'').toLowerCase();if(ROUTES.includes(m))return m;if(m==='lab'||m==='admin')return 'signin';if(m&&m!=='index.html')return 'notfound';return(location.hash==='#register'||qp.get('code'))?'register':'main'};
+const routeFromPath=()=>{const m=(location.pathname.split('/')[1]||'').toLowerCase();if(ROUTES.includes(m))return m;if(m==='lab'||m==='admin')return 'signin';if(m&&m!=='index.html')return 'notfound';if(qp.get('kit'))return 'signin';return(location.hash==='#register'||qp.get('code'))?'register':'main'};
 let route=routeFromPath();
 
 function normCode(s){s=String(s||'').toUpperCase().replace(/\s/g,'');if(/^[A-Z0-9]{3}-?[A-Z0-9]{3}$/.test(s)){s=s.replace('-','').replace(/[IL]/g,'1');return s.slice(0,3)+'-'+s.slice(3)}return s}
@@ -72,7 +72,7 @@ async function mfaVerify(){const code=($('#mfc').value||'').replace(/\D/g,'');MF
 function mfaPage(){return `<div class="panel loginbox"><h2>Two-step sign-in</h2>${MFA.enrol?`<p class="sub">Staff accounts can see customer data, so we ask for a second step. Scan this QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password or similar), then type the 6-digit code it shows.</p><p style="text-align:center"><img src="${esc(MFA.qr)}" alt="QR code for your authenticator app" width="180" height="180"></p><p class="hint">Can’t scan it? Type this key into the app: <b style="word-break:break-all">${esc(MFA.secret)}</b></p>`:`<p class="sub">Open your authenticator app and type the 6-digit code for Sample Trace.</p>`}<label for="mfc">6-digit code</label><input id="mfc" inputmode="numeric" maxlength="8" autocomplete="one-time-code" onkeydown="if(event.key==='Enter')mfaVerify()"><button class="p" onclick="mfaVerify()">Continue</button> <button class="s" onclick="signOut()">Sign out</button><div class="err">${esc(MFA.err)}</div></div>`}
 async function signOut(){await sb.auth.signOut();sess=null;VIEWAS=null;RES=null;NEWREG=null;LV=null;route='main';try{history.pushState(null,'','/')}catch(e){}ctab='kits';view=null;draft=null;pg=null;printing=null;msg='';CK=[];CORD=[];LQ=[];render()}
 function login(){
- return `<div class="panel loginbox"><p class="sub" style="margin-bottom:8px">No password needed. We email you a 6-digit code.</p>${pend?`<p>We sent a code to <b>${esc(pend)}</b>. It can take a minute to arrive.</p><label for="o">6-digit code</label><input id="o" inputmode="numeric" maxlength="8" autocomplete="one-time-code" onkeydown="if(event.key==='Enter')verifyCode()"><button class="p" onclick="verifyCode()">Sign in</button> <button class="s" onclick="pend=null;msg='';render()">Use a different email</button>`:`<label for="em">Email address</label><input id="em" type="email" autocomplete="email" onkeydown="if(event.key==='Enter')sendCode()"><button class="p" onclick="sendCode()">Email me a code</button>`}<div class="err">${esc(msg)}</div></div>`}
+ return `<div class="panel loginbox">${OPENKIT?`<p><b>Sign in to see your results</b> for kit ${esc(OPENKIT)}.</p>`:''}<p class="sub" style="margin-bottom:8px">No password needed. We email you a 6-digit code.</p>${pend?`<p>We sent a code to <b>${esc(pend)}</b>. It can take a minute to arrive.</p><label for="o">6-digit code</label><input id="o" inputmode="numeric" maxlength="8" autocomplete="one-time-code" onkeydown="if(event.key==='Enter')verifyCode()"><button class="p" onclick="verifyCode()">Sign in</button> <button class="s" onclick="pend=null;msg='';render()">Use a different email</button>`:`<label for="em">Email address</label><input id="em" type="email" autocomplete="email" onkeydown="if(event.key==='Enter')sendCode()"><button class="p" onclick="sendCode()">Email me a code</button>`}<div class="err">${esc(msg)}</div></div>`}
 async function sendCode(){const e=$('#em').value.trim().toLowerCase();msg='';
  if(!/^\S+@\S+\.\S+$/.test(e)){msg='Enter a valid email address.';return render()}
  const {error}=await sb.auth.signInWithOtp({email:e,options:{shouldCreateUser:true}});
@@ -96,7 +96,7 @@ async function load(){
     sb.from('kits').select('code,size,status,registered_at,order_id,samples(sample_no,location,material,asbestos_found,asbestos_type,problem_reason,problem_detail),reports(storage_path)').eq('owner_id',sess.id).order('registered_at',{ascending:false,nullsFirst:true}),
     sb.from('orders').select('id,ref,status,lines,units,subtotal_pence,discount_pence,shipping_pence,total_pence,voucher_code,created_at,paid_at,dispatched_at,replacement_for').eq('user_id',sess.id).in('status',['paid','dispatched','awaiting_address']).order('created_at',{ascending:false}),
     sb.from('customers').select('full_name,phone,line1,line2,town,postcode').eq('user_id',sess.id).maybeSingle()]);
-   CORD=o.data||[];const waiting=new Set(CORD.filter(x=>x.status==='awaiting_address').map(x=>x.id));CK=(k.data||[]).filter(x=>!waiting.has(x.order_id));ADDR=CORD.filter(x=>x.status==='awaiting_address');CORD=CORD.filter(x=>x.status!=='awaiting_address');PROFILE=p.data||{};
+   CORD=o.data||[];if(OPENKIT){const f=(k.data||[]).find(x=>x.code===OPENKIT);if(f)view=f.code;OPENKIT='';try{history.replaceState(null,'','/')}catch(e){}}const waiting=new Set(CORD.filter(x=>x.status==='awaiting_address').map(x=>x.id));CK=(k.data||[]).filter(x=>!waiting.has(x.order_id));ADDR=CORD.filter(x=>x.status==='awaiting_address');CORD=CORD.filter(x=>x.status!=='awaiting_address');PROFILE=p.data||{};
    if(!DEL.name&&PROFILE.full_name)DEL.name=PROFILE.full_name;if(!DEL.phone&&PROFILE.phone)DEL.phone=PROFILE.phone;
   }else if(vrole()==='lab'){
    const[r,n,tl]=await Promise.all([sb.from('lab_queue').select('*'),sb.from('lab_notes').select('*').order('created_at'),sb.rpc('lab_timeline')]);
