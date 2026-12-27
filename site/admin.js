@@ -181,14 +181,19 @@ async function csvKits(){await rpc('log_event',{p_action:'export: kits csv'});do
 async function csvOrders(){await rpc('log_event',{p_action:'export: orders csv'});downloadCsv('orders',orderRows())}
 
 /* ---------- kit lookup (for customer enquiries) ---------- */
-let LK={q:'',res:undefined,busy:false};
+let LK={q:'',res:undefined,busy:false,list:null};
 const LKCH={amazon:'Amazon',web:'Website',shop:'B&Q',free:'Free kits (agencies / other)'},LKST={unsold:'Not registered',awaiting_payment:'Registered, awaiting payment',registered:'Registered, waiting for the lab',received:'Received at the lab',analysis:'In analysis',ready:'Results ready'};
 function lookupTab(){
  const r=LK.res;
- return `<div class="panel"><h2>Kit lookup</h2><p class="sub">Type or scan a kit code to see everything we hold about it, for customer enquiries.</p>
- <div class="row"><input id="lkq" class="grow" value="${esc(LK.q)}" placeholder="Kit code, e.g. AB2-V9S" autocapitalize="characters" autocomplete="off" oninput="LK.q=this.value" onkeydown="if(event.key==='Enter')doLookup()"><button class="p" style="margin:0" onclick="doLookup()" ${LK.busy?'disabled':''}>Look up</button></div></div>`+(r===undefined?'':r===null?`<div class="panel"><p><b>No kit found</b> with the code “${esc(LK.q)}”. Check the code and try again.</p></div>`:lookupView(r))}
-async function doLookup(){const q=(LK.q||'').trim();if(!q||LK.busy)return;LK.busy=true;const r=await rpc('admin_kit_lookup',{p_code:q});LK.busy=false;LK.res=r?r.d:undefined;render()}
-function lookupFor(c){LK.q=c;doLookup()}
+ const list=LK.list&&LK.list.length>1?`<div class="panel"><h3>${LK.list.length} kits match “${esc(LK.q)}”${LK.list.length>=50?' (showing the newest 50)':''}</h3><div class="scroll"><table><tr><th>Kit</th><th>Customer</th><th>Email</th><th>Channel</th><th>Status</th><th></th></tr>${LK.list.map(x=>`<tr><td class="code">${esc(x.code)}</td><td>${esc(x.name||'–')}</td><td>${esc(x.email||'')}</td><td>${esc(LKCH[x.channel]||x.channel)}</td><td>${esc(LKST[x.status]||x.status)}</td><td><button class="s" onclick="lookupFor(${A(x.code)})">Open</button></td></tr>`).join('')}</table></div></div>`:'';
+ return `<div class="panel"><h2>Kit lookup</h2><p class="sub">Search by kit code, customer name, email, phone or order number. Shows everything we hold about the kit, for customer enquiries.</p>
+ <div class="row"><input id="lkq" class="grow" value="${esc(LK.q)}" placeholder="Kit code (AB2-V9S), name or email" autocomplete="off" oninput="LK.q=this.value" onkeydown="if(event.key==='Enter')doLookup()"><button class="p" style="margin:0" onclick="doLookup()" ${LK.busy?'disabled':''}>Look up</button></div></div>`+list+(LK.list&&LK.list.length>1&&r===undefined?'':r===undefined?'':r===null?`<div class="panel"><p><b>No kit found</b> for “${esc(LK.q)}”. Check the spelling, or try the kit code or email address.</p></div>`:lookupView(r))}
+async function doLookup(){const q=(LK.q||'').trim();if(!q||LK.busy)return;LK.busy=true;LK.list=null;
+ const isCode=/^[A-Za-z0-9]{3}-?[A-Za-z0-9]{3}$/.test(q.replace(/\s/g,''));let code=q;
+ if(!isCode||true){const s=await rpc('admin_kit_search',{p_q:q});if(s&&Array.isArray(s.d)){const exact=s.d.find(x=>x.code===q.toUpperCase().replace(/\s/g,''));
+  if(exact)code=exact.code;else if(s.d.length===1)code=s.d[0].code;else if(s.d.length>1){LK.list=s.d;LK.res=undefined;LK.busy=false;return render()}else{LK.res=null;LK.busy=false;return render()}}}
+ const r=await rpc('admin_kit_lookup',{p_code:code});LK.busy=false;LK.res=r?r.d:undefined;render()}
+function lookupFor(c){const keep=LK.list;LK.q=c;LK.list=null;LK.busy=true;rpc('admin_kit_lookup',{p_code:c}).then(r=>{LK.busy=false;LK.res=r?r.d:undefined;LK.list=keep&&keep.length>1?keep:null;render();window.scrollTo(0,0)})}
 function lookupView(r){
  const k=r.kit,o=r.order,c=r.customer,row=(a,b)=>b===null||b===undefined||b===''?'':`<tr><th style="width:190px;text-align:left">${a}</th><td>${b}</td></tr>`,tbl=x=>`<div class="scroll"><table style="min-width:0">${x}</table></div>`;
  const dt=t=>t?fmtDT(t):'';
@@ -208,6 +213,6 @@ function lookupView(r){
  <div class="panel"><h3>Key dates</h3>${tbl(dates)}</div>
  <div class="panel"><h3>Payment</h3>${tbl(pay)}</div>
  <div class="panel"><h3>Customer</h3>${tbl(who+buyer)}</div>
- <div class="panel"><h3>Samples and results</h3>${samples}${r.report?`<p class="hint">Results PDF uploaded ${dt(r.report.uploaded_at)}${r.report.by?' by '+esc(r.report.by):''}.</p>`:'<p class="hint">No results PDF uploaded yet.</p>'}</div>
+ <div class="panel"><h3>Samples and results</h3>${samples}${r.report?`<div class="row" style="margin-top:10px"><button class="p" style="margin:0" onclick="openPdf(${A(r.report.path)})">Open the lab certificate (PDF)</button><span class="hint" style="margin:0">Uploaded ${dt(r.report.uploaded_at)}${r.report.by?' by '+esc(r.report.by):''}.</span></div>`:'<p class="hint">No results PDF uploaded yet.</p>'}</div>
  <div class="panel"><h3>Lab notes</h3>${notes}</div>
  <div class="panel"><h3>Full activity history</h3>${act}</div>`}
