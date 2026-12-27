@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=28;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=29;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,7 +14,7 @@ const CHN={amazon:'Amazon',web:'Website',shop:'B&Q',free:'Free (agencies / other
 const tag=k=>`<span class="tag ${k.status==='ready'?'ready':k.status==='awaiting_payment'?'warn':''}">${LBL[k.status]}</span>`;
 const steps=k=>`<div class="steps" aria-label="Progress">${[0,1,2,3].map(i=>`<i class="${i<=IDX[k.status]?'d':''}"></i>`).join('')}</div>`;
 
-let sess=null,pend=null,msg='',view=null,draft=null,pg=null,printing=null,regDone=false,regPay=false,ready=false;
+let sess=null,pend=null,msg='',view=null,draft=null,pg=null,printing=null,regDone=false,regPay=false,NEWREG=null,ready=false;
 let MODE='test',SET={shipping_pence:0},PRICE={1:2900,2:4900,3:6900,4:8900,5:10900};
 let CK=[],CORD=[],PROFILE={},LQ=[],LN=[],TL=[],showDone=false,EDIT=null,cf='all',ctab='orders';
 const BASETITLE=document.title;
@@ -55,7 +55,7 @@ async function boot(){
 let idleT;function bump(){clearTimeout(idleT);if(sess&&sess.role!=='customer')idleT=setTimeout(()=>{toast('You were signed out after 30 minutes of inactivity.');signOut()},30*60*1000)}
 ['click','keydown','touchstart'].forEach(e=>addEventListener(e,bump,{passive:true}));
 async function setUser(u){try{await sb.rpc('claim_staff')}catch(e){}const r=await sb.from('staff').select('role').eq('user_id',u.id).maybeSingle();if(r.error)toast('Role check failed: '+r.error.message);sess={id:u.id,email:u.email,role:r.data?.role||'customer'};bump();await load()}
-async function signOut(){await sb.auth.signOut();sess=null;VIEWAS=null;EDIT=null;route='main';try{history.pushState(null,'','/')}catch(e){}ctab='orders';view=null;draft=null;pg=null;printing=null;msg='';CK=[];CORD=[];LQ=[];render()}
+async function signOut(){await sb.auth.signOut();sess=null;VIEWAS=null;EDIT=null;NEWREG=null;route='main';try{history.pushState(null,'','/')}catch(e){}ctab='orders';view=null;draft=null;pg=null;printing=null;msg='';CK=[];CORD=[];LQ=[];render()}
 function login(){
  return `<div class="panel loginbox"><p class="sub" style="margin-bottom:8px">No password needed. We email you a 6-digit code.</p>${pend?`<p>We sent a code to <b>${esc(pend)}</b>. It can take a minute to arrive.</p><label for="o">6-digit code</label><input id="o" inputmode="numeric" maxlength="8" autocomplete="one-time-code" onkeydown="if(event.key==='Enter')verifyCode()"><button class="p" onclick="verifyCode()">Sign in</button> <button class="s" onclick="pend=null;msg='';render()">Use a different email</button>`:`<label for="em">Email address</label><input id="em" type="email" autocomplete="email" onkeydown="if(event.key==='Enter')sendCode()"><button class="p" onclick="sendCode()">Email me a code</button>`}<div class="err">${esc(msg)}</div></div>`}
 async function sendCode(){const e=$('#em').value.trim().toLowerCase();msg='';
@@ -65,14 +65,14 @@ async function sendCode(){const e=$('#em').value.trim().toLowerCase();msg='';
 async function verifyCode(){const {data,error}=await sb.auth.verifyOtp({email:pend,token:$('#o').value.trim(),type:'email'});
  if(error){msg='That code isn’t right or has expired.';return render()}
  pend=null;msg='';await setUser(data.user);if(route==='signin'){route='main';try{history.pushState(null,'','/')}catch(e){}render()}toast('Signed in')}
-function setRoute(r){NAVOPEN=false;QCODE='';route=r;regDone=false;draft=null;msg='';view=null;pg=null;try{history.pushState(null,'','/'+(r==='main'?'':r))}catch(e){}render()}
+function setRoute(r){NAVOPEN=false;NEWREG=null;QCODE='';route=r;regDone=false;draft=null;msg='';view=null;pg=null;try{history.pushState(null,'','/'+(r==='main'?'':r))}catch(e){}render()}
 addEventListener('popstate',()=>{route=routeFromPath();NAVOPEN=false;render()});
 
 /* ---------- loading data ---------- */
 let VIEWAS=null;const vrole=()=>sess?(sess.role==='admin'&&VIEWAS)||sess.role:null;
 function matChg(i){const s=$('#m'+i),o=$('#mo'+i);const on=s.value.startsWith('Other');o.style.display=on?'block':'none';if(on)o.focus()}
 function goArea(){if(VIEWAS)setView(null);else setRoute('main')}
-function setView(v){VIEWAS=v||null;route='main';ctab='orders';view=null;draft=null;msg='';NAVOPEN=false;window.scrollTo(0,0);load()}
+function setView(v){VIEWAS=v||null;NEWREG=null;route='main';ctab='orders';view=null;draft=null;msg='';NAVOPEN=false;window.scrollTo(0,0);load()}
 async function load(){
  if(sess){try{
   if(vrole()==='customer'){
@@ -122,7 +122,7 @@ async function regKit(c){QCODE=c;msg='';await prefill();render();window.scrollTo
 function banner(){
  if(ORDERED)return `<div class="note ok" style="margin:0 0 12px;"><div>Thank you for your order <b>${esc(ORDERED)}</b>. We’re confirming your payment and have emailed you a receipt. It will appear under My orders in a few seconds.</div></div>`;
  if(CANCELLED)return `<div class="note" style="margin:0 0 12px">Your payment wasn’t completed and you haven’t been charged. Your basket is below if you’d like to try again.</div>`;
- if(PAID)return `<div class="note ok" style="margin:0 0 12px">Thank you. Your payment is being confirmed and your kit status will update in a few seconds.</div>`;
+ if(PAID)return `<div class="note ok" style="margin:0 0 12px">Thank you. Your payment is being confirmed and your kit status will update in a few seconds.<br><b>What to do next:</b> follow the leaflet in your kit, collect your samples and post them to our laboratory. Postage to the lab is free. Open your kit below to see the full steps.</div>`;
  if(UNPAID)return `<div class="note" style="margin:0 0 12px">Payment wasn’t completed. You can pay any time from My kits.</div>`;
  return ''}
 function orderCard(o){
@@ -156,15 +156,17 @@ async function finish(){const k=draft,sm=[],nm=$('#nm').value.trim(),ph=$('#ph')
  const r=await rpc('register_kit',{p_code:k.code,p_samples:sm,p_name:nm,p_phone:ph});if(!r)return;
  if(r.d==='invalid'){draft=null;msg='That code isn’t valid or has already been registered.';return render()}
  if(r.d==='locked'){draft=null;msg='Too many attempts. Please wait 15 minutes and try again.';return render()}
- regPay=r.d==='awaiting_payment';draft=null;msg='';QCODE='';regDone=true;await load();if(regPay)payNow(k.code)}
+ regPay=r.d==='awaiting_payment';draft=null;msg='';QCODE='';regDone=true;if(regPay){await load();return payNow(k.code)}
+ NEWREG=k.code;regDone=false;route='main';try{history.pushState(null,'','/')}catch(e){}view=k.code;window.scrollTo(0,0);await load()}
 function regPage(){
  if(!sess)return `<h2>Register your kit</h2>${login()}`;
  return `<h2>Register your kit</h2><p class="sub">Signed in as ${esc(sess.email)}. ${sess.role!=='customer'?`<button class="s" onclick="goArea()">Go to the ${sess.role} area</button>`:''}</p>${regDone?`<div class="panel"><h2>Kit registered</h2><p>${regPay?'Thank you. Your kit is registered. Taking you to secure payment now. If nothing happens, choose Track my kits and then Pay now.':'Thank you. Post your samples to the lab. You can follow progress from your account.'}</p><button class="p" onclick="setRoute('main')">Track my kits</button></div>`:''}${draft?regForm():regStart()}`}
 async function payNow(c){toast('Taking you to secure payment…');const r=await fnCall({action:'shop',code:c});if(r.error)return toast(r.error);location.assign(r.data.url)}
+function nextSteps(k){return `<div class="panel next"><h2>What to do next</h2><ol class="nx"><li><b>Follow the leaflet in your kit.</b> It explains how to collect your ${k.size>1?k.size+' samples':'sample'} safely. Please read it all before you start.</li><li><b>Collect your ${k.size>1?'samples':'sample'}</b> from the ${k.size>1?'places':'place'} you told us about, and seal ${k.size>1?'each one':'it'} as the leaflet shows.</li><li><b>Post ${k.size>1?'them':'it'} to our laboratory.</b> Postage to the lab is free.</li><li><b>See your results here.</b> Come back to this page and sign in. Your results appear here 24 hours after your ${k.size>1?'samples arrive':'sample arrives'} at the lab.</li></ol><p class="hint">Keep your kit code <b class="code">${esc(k.code)}</b> safe. If you have any questions, contact us at hello@sampletrace.co.uk.</p></div>`}
 function detail(k){const S=[...(k.samples||[])].sort((a,b)=>a.sample_no-b.sample_no),rp=Array.isArray(k.reports)?k.reports[0]:k.reports;
- return `<div class="panel"><button class="s" onclick="view=null;render()">Back</button><h2 style="margin-top:12px"><span class="code">${esc(k.code)}</span></h2><p class="sub">${k.size} sample${k.size>1?'s':''}</p>${steps(k)}<p>${tag(k)}</p>
+ return (NEWREG===k.code?`<div class="panel thanks"><h2>Thank you for registering your kit</h2><p>Your kit <b class="code">${esc(k.code)}</b> is registered. We have the details of where each sample will be taken from.</p></div>`:'')+(k.status==='registered'?nextSteps(k):'')+`<div class="panel"><button class="s" onclick="NEWREG=null;view=null;render()">Back</button><h2 style="margin-top:12px"><span class="code">${esc(k.code)}</span></h2><p class="sub">${k.size} sample${k.size>1?'s':''}</p>${steps(k)}<p>${tag(k)}</p>
  <div class="scroll"><table><tr><th>Sample</th><th>Material</th><th>Result</th></tr>${S.map(s=>`<tr><td>${s.sample_no}. ${esc(s.location)}</td><td>${esc(s.material)}</td><td>${s.asbestos_found===null?'Pending':`<b style="color:${s.asbestos_found?'var(--bad)':'var(--ok)'}">${s.asbestos_found?'Asbestos detected: '+esc(s.asbestos_type):'None detected'}</b>`}</td></tr>`).join('')}</table></div>
- ${k.status==='ready'?`${rp?`<button class="s" style="margin-top:12px" onclick="dl(${A(rp.storage_path)})">Download lab report</button>${DLINK&&DLINK.code===k.code?`<p class="sub" style="margin:8px 0 0"><a href="${esc(DLINK.url)}">Tap here if the download didn’t start</a></p>`:''}`:''}<div class="note">Each result applies only to the sample submitted. It does not confirm that a building is free of asbestos.</div>`:k.status==='awaiting_payment'?`<p>This kit is waiting for payment.</p><button class="p" onclick="payNow(${A(k.code)})">Pay now</button>`:'<p class="sub">Post your samples to the lab. We’ll update this page as your samples are tested.</p>'}</div>`}
+ ${k.status==='ready'?`${rp?`<button class="s" style="margin-top:12px" onclick="dl(${A(rp.storage_path)})">Download lab report</button>${DLINK&&DLINK.code===k.code?`<p class="sub" style="margin:8px 0 0"><a href="${esc(DLINK.url)}">Tap here if the download didn’t start</a></p>`:''}`:''}<div class="note">Each result applies only to the sample submitted. It does not confirm that a building is free of asbestos.</div>`:k.status==='awaiting_payment'?`<p>This kit is waiting for payment.</p><button class="p" onclick="payNow(${A(k.code)})">Pay now</button>`:k.status==='registered'?'':'<p class="sub">We’ll update this page as your samples are tested.</p>'}</div>`}
 async function dl(p){const r=await sb.storage.from('reports').createSignedUrl(p,300,{download:'SampleTrace-'+view+'.pdf'});if(r.error)return toast('Could not open the report');DLINK={code:view,url:r.data.signedUrl};render();location.assign(DLINK.url)}
 
 /* ---------- shop (order more kits) ---------- */

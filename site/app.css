@@ -261,3 +261,5 @@ footer{background:#fff;color:#55555B;border-top:2px solid #2B2B2E;margin-top:40p
 
 .vsw{display:inline-flex;border:1px solid #2B2B2E;border-radius:8px;overflow:hidden}.vsw button{border:0;background:#fff;color:#2B2B2E;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer}.vsw button+button{border-left:1px solid #2B2B2E}.vsw button.on{background:#F5B301;color:#20252B}.vsw button:not(.on):hover{background:#f3f3f4}
 @media (max-width:640px){.vsw{width:100%}.vsw button{flex:1;min-height:44px;font-size:15px}}
+
+.panel.thanks{border-color:#2E8B57;background:#F1FAF4}.panel.thanks h2{color:#1E6B40;margin-top:0}.panel.next{border-color:#F5B301;background:#FFFBEB}.panel.next h2{margin-top:0}.nx{margin:8px 0 12px;padding-left:22px}.nx li{margin:0 0 10px;line-height:1.45}
