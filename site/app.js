@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=24;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=25;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -17,6 +17,7 @@ const steps=k=>`<div class="steps" aria-label="Progress">${[0,1,2,3].map(i=>`<i 
 let sess=null,pend=null,msg='',view=null,draft=null,pg=null,printing=null,regDone=false,regPay=false,ready=false;
 let MODE='test',SET={shipping_pence:0},PRICE={1:2900,2:4900,3:6900,4:8900,5:10900};
 let CK=[],CORD=[],PROFILE={},LQ=[],LN=[],TL=[],showDone=false,cf='all',ctab='orders';
+const BASETITLE=document.title;
 let CART={1:0,2:0,3:0,4:0,5:0},VOUCHER=(qp.get('voucher')||'').toUpperCase(),VBAD='',QUOTE=null,qT=null,DEL={name:'',phone:'',line1:'',line2:'',town:'',postcode:''},shopMsg='',busy=false;
 const ORDERED=qp.get('ordered'),CANCELLED=qp.get('cancelled'),PAID=qp.get('paid'),UNPAID=qp.get('unpaid');
 let QCODE=normCode(qp.get('code')||''),tried=false,DLINK=null;
@@ -93,6 +94,7 @@ function render(){
  $('#nav-host').innerHTML=siteNav();
  const dash=sess&&(route==='main'||route==='signin'),mk=!pg&&!printing&&ready&&route!=='register'&&!dash;
  $('#app').className=mk?'site':sess&&sess.role==='admin'&&!pg&&!printing?'wide':'';
+ if(!printing)document.title=BASETITLE;
  $('#app').innerHTML=pg?page():printing?sheet():!ready?'<p class="sub" style="padding:24px">Loading…</p>':route==='register'?regPage():dash?({customer,admin,lab})[sess.role]():sitePage(route);
  $('#foot').innerHTML=siteFoot();
  if(printing&&!pg)drawQR();
