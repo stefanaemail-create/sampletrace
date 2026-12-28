@@ -2,11 +2,11 @@
 let AD={K:[],O:[],R:[],V:[],C:[],S:[],INV:[],P:null},ATAB='dash',ordTab='todo',KF={ch:'all',st:'all',q:''},SEL=new Set(),VSEL=new Set(),CUQ='',CUV=null,FIG=false,RFC=null,LOWSTOCK=10;
 let GEN={ch:'amazon',size:1,qty:21},VG={mode:'batch',percent:10,qty:10,custom:'',max:'',exp:'',label:''},GL={st:null,txt:'',busy:false},SAVEMSG='';
 const ATABS=[['dash','Sales dashboard'],['orders','Orders'],['kits','Kits and labels'],['lookup','Kit lookup'],['vouchers','Vouchers'],['customers','Customers'],['team','Team and users'],['settings','Settings']];
-const KCOLS='code,channel,size,status,owner_id,buyer_email,order_id,created_at,distributed_at,registered_at,paid_at,amount_pence';
+const KCOLS='seq,code,channel,size,status,owner_id,buyer_email,order_id,created_at,distributed_at,registered_at,paid_at,amount_pence';
 
 async function loadAdmin(){
  const[K,o,r,v,c,s,tl,gp,inv]=await Promise.all([
-  fetchAll(()=>sb.from('kits').select(KCOLS).order('created_at',{ascending:false}).order('code')),
+  fetchAll(()=>sb.from('kits').select(KCOLS).order('seq',{ascending:true})),
   sb.from('orders').select('*').in('status',['paid','dispatched','awaiting_address','refunded']).order('created_at',{ascending:false}),
   sb.from('voucher_redemptions').select('code,order_id,discount_pence,at').order('at',{ascending:false}),
   sb.from('vouchers').select('*').order('created_at',{ascending:false}),
@@ -106,7 +106,7 @@ function selShown(){kFilt().slice(0,200).forEach(k=>SEL.add(k.code));render()}
 async function genCodes(){
  GEN.qty=Math.max(1,Math.min(2000,+($('#gqty').value)||1));const r=await rpc('generate_codes',{p_channel:GEN.ch,p_size:GEN.size,p_qty:GEN.qty});if(!r)return;
  const codes=r.d.map(x=>typeof x==='string'?x:Object.values(x)[0]);await load();SEL=new Set(codes);printing={type:'labels',codes};render();window.scrollTo(0,0)}
-function printLabels(){printing={type:'labels',codes:[...SEL]};render();window.scrollTo(0,0)}
+function printLabels(){const sq={};AD.K.forEach(k=>sq[k.code]=k.seq);printing={type:'labels',codes:[...SEL].sort((a,b)=>(sq[a]??0)-(sq[b]??0))};render();window.scrollTo(0,0)}
 async function markDist(){const r=await rpc('mark_distributed',{p_codes:[...SEL]});if(r){toast(r.d+' kit(s) marked as distributed');await load()}}
 
 /* ---------- print sheets ---------- */
