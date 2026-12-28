@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=43;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=44;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -18,7 +18,7 @@ let sess=null,pend=null,msg='',view=null,draft=null,pg=null,printing=null,regDon
 let MODE='test',SET={shipping_pence:0},PRICE={1:2900,2:4900,3:6900,4:8900,5:10900};
 let CK=[],CORD=[],PROFILE={},LQ=[],LN=[],TL=[],LV=null,cf='all',ctab='kits';
 const BASETITLE=document.title;
-let CART={1:0,2:0,3:0,4:0,5:0},VOUCHER=(qp.get('voucher')||'').toUpperCase(),VBAD='',QUOTE=null,qT=null,DEL={name:'',phone:'',line1:'',line2:'',town:'',postcode:''},shopMsg='',busy=false;
+let CART={1:0,2:0,3:0,4:0,5:0},VOUCHER=(qp.get('voucher')||'').toUpperCase(),VBAD='',QUOTE=null,qT=null,DEL={name:'',phone:'',house:'',line1:'',line2:'',town:'',postcode:''},shopMsg='',busy=false;
 const ORDERED=qp.get('ordered'),CANCELLED=qp.get('cancelled'),PAID=qp.get('paid'),UNPAID=qp.get('unpaid');
 let OPENKIT=normCode(qp.get('kit')||''),QCODE=normCode(qp.get('code')||''),tried=false,DLINK=null;
 const ROUTES=['register','how','kits','faq','about','contact','signin'];
@@ -240,7 +240,8 @@ function shopPanel(){
  <h3 style="margin-top:14px">Delivery address</h3>
  <label for="d1">Full name</label><input id="d1" autocomplete="name" value="${esc(DEL.name)}" oninput="DEL.name=this.value">
  <label for="d2">Phone number</label><input id="d2" type="tel" autocomplete="tel" value="${esc(DEL.phone)}" oninput="DEL.phone=this.value">
- <label for="d3">Address line 1</label><input id="d3" autocomplete="address-line1" value="${esc(DEL.line1)}" oninput="DEL.line1=this.value">
+ <label for="d3h">House number or name</label><input id="d3h" autocomplete="off" placeholder="For example 14, or Flat 2" value="${esc(DEL.house)}" oninput="DEL.house=this.value">
+ <label for="d3">Street</label><input id="d3" autocomplete="address-line1" value="${esc(DEL.line1)}" oninput="DEL.line1=this.value">
  <label for="d4">Address line 2 (optional)</label><input id="d4" autocomplete="address-line2" value="${esc(DEL.line2)}" oninput="DEL.line2=this.value">
  <div class="two" style="gap:0 12px"><div><label for="d5">Town or city</label><input id="d5" autocomplete="address-level2" value="${esc(DEL.town)}" oninput="DEL.town=this.value"></div><div><label for="d6">Postcode</label><input id="d6" autocomplete="postal-code" value="${esc(DEL.postcode)}" oninput="DEL.postcode=this.value"></div></div>
  <button class="p" id="paybtn" onclick="checkoutWeb()" ${busy?'disabled':''}>${q.total_pence>0?'Pay '+gbp(q.total_pence):'Place order'}</button><p class="hint">UK delivery only. Payments are taken securely by Stripe.</p>`:'<p class="hint" style="margin-top:10px">Choose at least one kit to continue.</p>'}
@@ -249,12 +250,13 @@ function applyVoucher(){VBAD='';shopMsg='';requote(true)}
 async function checkoutWeb(){
  const d=DEL;shopMsg='';
  if(d.name.trim().length<2||d.phone.replace(/\D/g,'').length<7)shopMsg='Enter your full name and a phone number.';
- else if(d.line1.trim().length<3||d.town.trim().length<2)shopMsg='Enter your full delivery address.';
+ else if(d.house.trim().length<1)shopMsg='Enter your house number or name.';
+ else if(d.line1.trim().length<3||d.town.trim().length<2)shopMsg='Enter your street and town or city.';
  else if(!/^[A-Za-z]{1,2}[0-9][A-Za-z0-9]? ?[0-9][A-Za-z]{2}$/.test(d.postcode.trim()))shopMsg='Enter a valid UK postcode.';
  if(shopMsg)return render();
  busy=true;render();toast('Taking you to secure payment…');
  const k=cartKey(),vOk=QUOTE&&QUOTE.key===k&&QUOTE.voucher_code?QUOTE.voucher_code:'';
- const r=await fnCall({action:'web',lines:cartLines(),voucher:vOk,delivery:d});busy=false;
+ const r=await fnCall({action:'web',lines:cartLines(),voucher:vOk,delivery:{...d,line1:d.house.trim()+' '+d.line1.trim()}});busy=false;
  if(r.error){shopMsg=r.error;return render()}
  if(r.data.free){CART={1:0,2:0,3:0,4:0,5:0};QUOTE=null;toast('Thank you. Your order is confirmed.');await load();return}
  location.assign(r.data.url)}
