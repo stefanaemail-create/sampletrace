@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=61,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=62,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -21,7 +21,7 @@ const BASETITLE=document.title;
 let CART={0:0,1:0,2:0,3:0,4:0,5:0},VOUCHER=(qp.get('voucher')||'').toUpperCase(),VBAD='',QUOTE=null,qT=null,DEL={name:'',phone:'',house:'',line1:'',line2:'',town:'',postcode:''},shopMsg='',busy=false;
 const ORDERED=qp.get('ordered'),CANCELLED=qp.get('cancelled'),PAID=qp.get('paid'),UNPAID=qp.get('unpaid');
 let OPENKIT=normCode(qp.get('kit')||''),QCODE=normCode(qp.get('code')||''),tried=false,DLINK=null;
-const ROUTES=['register','how','kits','faq','about','contact','signin'];
+const ROUTES=['register','how','kits','faq','about','contact','signin','cart'];
 const routeFromPath=()=>{const m=(location.pathname.split('/')[1]||'').toLowerCase();if(ROUTES.includes(m))return m;if(m==='lab'||m==='admin')return 'signin';if(m&&m!=='index.html')return 'notfound';if(qp.get('kit')||qp.get('account'))return 'signin';return(location.hash==='#register'||qp.get('code'))?'register':'main'};
 let route=routeFromPath();
 
@@ -79,7 +79,7 @@ async function sendCode(){const e=$('#em').value.trim().toLowerCase();msg='';
  if(error)msg='We couldn’t send the code. Please try again in a minute.';else pend=e;render()}
 async function verifyCode(){const {data,error}=await sb.auth.verifyOtp({email:pend,token:$('#o').value.trim(),type:'email'});
  if(error){msg='That code isn’t right or has expired.';return render()}
- pend=null;msg='';await setUser(data.user);if(route==='signin'){route='main';try{history.pushState(null,'','/')}catch(e){}render()}toast('Signed in')}
+ pend=null;msg='';await setUser(data.user);if(route==='signin'){const toCart=INTENT==='checkout'&&cartUnits()>0;INTENT='';route=toCart?'cart':'main';try{history.pushState(null,'','/'+(toCart?'cart':''))}catch(e){}if(toCart)requote(true);render()}toast('Signed in')}
 function setRoute(r){NAVOPEN=false;NEWREG=null;LV=null;RES=null;QCODE='';route=r;regDone=false;draft=null;msg='';view=null;pg=null;try{history.pushState(null,'','/'+(r==='main'?'':r))}catch(e){}render()}
 addEventListener('popstate',()=>{route=routeFromPath();NAVOPEN=false;render()});
 
@@ -228,25 +228,25 @@ const cartKey=()=>JSON.stringify(cartLines())+'|'+VOUCHER;
 function localQuote(){const sub=cartLines().reduce((a,l)=>a+PRICE[l.size]*l.qty,0);return{subtotal_pence:sub,discount_pence:0,shipping_pence:sub>0?(SET.shipping_pence||0):0,total_pence:sub+(sub>0?(SET.shipping_pence||0):0),voucher_code:null,voucher_message:null}}
 function cartSet(s,d){CART[s]=Math.max(0,Math.min(20,CART[s]+d));shopMsg='';requote()}
 function requote(now){clearTimeout(qT);render();qT=setTimeout(async()=>{
- const lines=cartLines(),v=VOUCHER&&VOUCHER!==VBAD?VOUCHER:null;if(!lines.length&&!v){QUOTE=null;return render()}
+ const lines=cartLines(),v=VOUCHER&&VOUCHER!==VBAD?VOUCHER:null;if(!sess||(!lines.length&&!v)){QUOTE=null;return render()}
  const r=await sb.rpc('quote_order',{p_lines:lines,p_voucher:v});
  if(r.error){QUOTE=null;shopMsg=r.error.message}else{QUOTE=r.data;QUOTE.key=cartKey();if(v&&!QUOTE.voucher_code)VBAD=VOUCHER}render()},now?0:250)}
 function shopPanel(){
  const k=cartKey(),q=QUOTE&&QUOTE.key===k?QUOTE:localQuote(),u=cartUnits();
  const vmsg=VOUCHER&&QUOTE&&QUOTE.key===k&&QUOTE.voucher_message?`<div class="${QUOTE.voucher_code?'note ok':'note bad'}" style="margin-top:8px">${esc(QUOTE.voucher_message)}</div>`:'';
- return `<div class="panel" id="shop"><h2>Order more kits</h2><p class="sub">Delivered to your door. Choose how many of each.</p>
+ return `<div class="panel" id="shop">${route==="cart"?'<h2>Your cart</h2><p class="sub">Choose how many of each. You will sign in or create your account at the next step.</p>':'<h2>Order more kits</h2><p class="sub">Delivered to your door. Choose how many of each.</p>'}
  <table style="min-width:0">${[1,2,3,4,5].map(s=>`<tr><td>${s}-sample kit<br><span class="hint">${gbp(PRICE[s])} each</span></td><td class="n"><span class="qty"><button onclick="cartSet(${s},-1)" aria-label="Remove one ${s}-sample kit" ${CART[s]<1?'disabled':''}>−</button><output aria-live="polite">${CART[s]}</output><button onclick="cartSet(${s},1)" aria-label="Add one ${s}-sample kit" ${CART[s]>=20?'disabled':''}>+</button></span></td></tr>`).join('')}</table>
  <div class="ppe"><img src="ppe-pack.jpg?v=${BUILD}" alt="Protective equipment pack: an FFP3 mask, blue gloves and a white disposable coverall" width="474" height="410"><div class="ppe-b"><h3>Add a protective equipment pack</h3><p class="ppe-p">${gbp(PRICE[0])} per pack</p><p>Personal protective equipment (PPE) will protect your clothes from dust, particulates and fibres that may be released while respiratory protective equipment (RPE) will prevent the inhalation of airborne asbestos fibres.</p><p><b>What this pack contains:</b></p><ul><li>Disposable coverall</li><li>FFP3 respirator mask</li><li>Single-use gloves</li></ul><span class="qty"><button onclick="cartSet(0,-1)" aria-label="Remove one protective equipment pack" ${CART[0]<1?'disabled':''}>−</button><output aria-live="polite">${CART[0]}</output><button onclick="cartSet(0,1)" aria-label="Add one protective equipment pack" ${CART[0]>=20?'disabled':''}>+</button></span></div></div>
  <label for="vc">Voucher code</label><div class="row"><input id="vc" class="grow" value="${esc(VOUCHER)}" placeholder="Enter code" autocapitalize="characters" autocomplete="off" oninput="VOUCHER=this.value.trim().toUpperCase().replace(/\\s/g,'')" onkeydown="if(event.key==='Enter')applyVoucher()"><button class="s" onclick="applyVoucher()">Apply</button></div>${vmsg}
  ${u>0?`<table class="sum" style="min-width:0;margin-top:10px"><tr><td>Subtotal</td><td class="n">${gbp(q.subtotal_pence)}</td></tr>${q.discount_pence>0?`<tr><td style="color:var(--ok)">Voucher ${esc(q.voucher_code)}</td><td class="n" style="color:var(--ok)">−${gbp(q.discount_pence)}</td></tr>`:''}${q.shipping_pence>0?`<tr><td>Delivery</td><td class="n">${gbp(q.shipping_pence)}</td></tr>`:''}<tr class="tot"><td>Total</td><td class="n">${gbp(q.total_pence)}</td></tr></table>
- <h3 style="margin-top:14px">Delivery address</h3>
+ ${!sess?`<button class="p" onclick="INTENT='checkout';goto('signin')">Continue to checkout</button><p class="hint">You will sign in with your email, no password needed. Delivery details and payment come next.</p>`:`<h3 style="margin-top:14px">Delivery address</h3>
  <label for="d1">Full name</label><input id="d1" autocomplete="name" value="${esc(DEL.name)}" oninput="DEL.name=this.value">
  <label for="d2">Phone number</label><input id="d2" type="tel" autocomplete="tel" value="${esc(DEL.phone)}" oninput="DEL.phone=this.value">
  <label for="d3h">House number or name</label><input id="d3h" autocomplete="off" placeholder="For example 14, or Flat 2" value="${esc(DEL.house)}" oninput="DEL.house=this.value">
  <label for="d3">Street</label><input id="d3" autocomplete="address-line1" value="${esc(DEL.line1)}" oninput="DEL.line1=this.value">
  <label for="d4">Address line 2 (optional)</label><input id="d4" autocomplete="address-line2" value="${esc(DEL.line2)}" oninput="DEL.line2=this.value">
  <div class="two" style="gap:0 12px"><div><label for="d5">Town or city</label><input id="d5" autocomplete="address-level2" value="${esc(DEL.town)}" oninput="DEL.town=this.value"></div><div><label for="d6">Postcode</label><input id="d6" autocomplete="postal-code" value="${esc(DEL.postcode)}" oninput="DEL.postcode=this.value"></div></div>
- <button class="p" id="paybtn" onclick="checkoutWeb()" ${busy?'disabled':''}>${q.total_pence>0?'Pay '+gbp(q.total_pence):'Place order'}</button><p class="hint">UK delivery only. Payments are taken securely by Stripe.</p>`:'<p class="hint" style="margin-top:10px">Choose at least one kit to continue.</p>'}
+ <button class="p" id="paybtn" onclick="checkoutWeb()" ${busy?'disabled':''}>${q.total_pence>0?'Pay '+gbp(q.total_pence):'Place order'}</button><p class="hint">UK delivery only. Payments are taken securely by Stripe.</p>`}`:'<p class="hint" style="margin-top:10px">Choose at least one kit to continue.</p>'}
  <div class="err">${esc(shopMsg)}</div></div>`}
 function applyVoucher(){VBAD='';shopMsg='';requote(true)}
 async function checkoutWeb(){
@@ -260,7 +260,7 @@ async function checkoutWeb(){
  const k=cartKey(),vOk=QUOTE&&QUOTE.key===k&&QUOTE.voucher_code?QUOTE.voucher_code:'';
  const r=await fnCall({action:'web',lines:cartLines(),voucher:vOk,delivery:{...d,line1:d.house.trim()+' '+d.line1.trim()}});busy=false;
  if(r.error){shopMsg=r.error;return render()}
- if(r.data.free){CART={0:0,1:0,2:0,3:0,4:0,5:0};QUOTE=null;toast('Thank you. Your order is confirmed.');await load();return}
+ if(r.data.free){CART={0:0,1:0,2:0,3:0,4:0,5:0};QUOTE=null;toast('Thank you. Your order is confirmed.');route='main';try{history.pushState(null,'','/')}catch(e){}await load();return}
  location.assign(r.data.url)}
 
 /* ---------- lab ---------- */
