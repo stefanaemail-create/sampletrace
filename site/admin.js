@@ -46,7 +46,7 @@ function downloadCsv(name,rows){if(!rows.length)return toast('Nothing to export'
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download=name+'-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 const iso=t=>t?fmtD(t):'';
 const addrOf=o=>[o.line1,o.line2,o.town,o.postcode].filter(Boolean).map(esc).join('<br>');
-const itemsOf=o=>(o.lines||[]).map(l=>`${l.qty} × ${l.size}-sample kit`).join(', ');
+const itemsOf=o=>(o.lines||[]).map(l=>`${l.qty} × ${lineName(l)}`).join(', ');
 
 /* ---------- orders ---------- */
 function royalMailCsv(){

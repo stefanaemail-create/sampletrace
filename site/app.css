@@ -382,3 +382,10 @@ header{background:#20252B;color:#fff;border-bottom:0;box-shadow:none}
 .ctab button.s{background:transparent;border:2px solid #20252B;color:#20252B;border-radius:999px;padding:14px 28px;font-size:17px;margin:0}
 @media (max-width:640px){.ctab{padding:28px 22px}.ctab img{width:84px}.ctab .row button{flex:1}}
 @media (max-width:520px){.hw-pic{height:220px;justify-content:center}.hw-pic img{width:auto;height:100%;max-width:100%}}
+
+/* build 61: protective equipment pack add-on */
+.ppe{display:flex;gap:16px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0 4px;background:#fff}
+.ppe img{width:140px;height:auto;border-radius:8px;flex:none}
+.ppe-b{min-width:0}.ppe-b h3{margin:0 0 2px;font-size:17px}.ppe-b p{margin:6px 0;font-size:14px}.ppe-b ul{margin:4px 0 10px;padding-left:20px;font-size:14px}
+.ppe-b .ppe-p{font-weight:700;font-size:16px;margin-top:0}
+@media(max-width:520px){.ppe{flex-direction:column}.ppe img{width:100%;max-width:240px}}

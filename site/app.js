@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=60,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=61,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -15,10 +15,10 @@ const tag=k=>`<span class="tag ${k.status==='ready'?'ready':k.status==='awaiting
 const steps=k=>`<div class="steps" aria-label="Progress">${[0,1,2,3].map(i=>`<i class="${i<=IDX[k.status]?'d':''}"></i>`).join('')}</div>`;
 
 let sess=null,pend=null,msg='',view=null,draft=null,pg=null,printing=null,regDone=false,regPay=false,NEWREG=null,ready=false;
-let MODE='test',SET={shipping_pence:0},PRICE={1:2900,2:4900,3:6900,4:8900,5:10900};
+let MODE='test',SET={shipping_pence:0},PRICE={0:1500,1:2900,2:4900,3:6900,4:8900,5:10900};
 let CK=[],CORD=[],PROFILE={},LQ=[],LN=[],TL=[],LV=null,cf='all',ctab='kits';
 const BASETITLE=document.title;
-let CART={1:0,2:0,3:0,4:0,5:0},VOUCHER=(qp.get('voucher')||'').toUpperCase(),VBAD='',QUOTE=null,qT=null,DEL={name:'',phone:'',house:'',line1:'',line2:'',town:'',postcode:''},shopMsg='',busy=false;
+let CART={0:0,1:0,2:0,3:0,4:0,5:0},VOUCHER=(qp.get('voucher')||'').toUpperCase(),VBAD='',QUOTE=null,qT=null,DEL={name:'',phone:'',house:'',line1:'',line2:'',town:'',postcode:''},shopMsg='',busy=false;
 const ORDERED=qp.get('ordered'),CANCELLED=qp.get('cancelled'),PAID=qp.get('paid'),UNPAID=qp.get('unpaid');
 let OPENKIT=normCode(qp.get('kit')||''),QCODE=normCode(qp.get('code')||''),tried=false,DLINK=null;
 const ROUTES=['register','how','kits','faq','about','contact','signin'];
@@ -47,8 +47,8 @@ const page=()=>{const p=PAGES[pg];return `<div class="panel"><button class="s" o
 
 /* ---------- boot, sign-in ---------- */
 async function boot(){
- try{const s=await sb.rpc('site_settings');if(s.data){MODE=s.data.mode;SET=s.data}}catch(e){}
- try{const pr=await sb.from('prices').select('size,pence');(pr.data||[]).forEach(p=>PRICE[p.size]=p.pence)}catch(e){}
+ try{const s=await sb.rpc('site_settings');if(s.data){MODE=s.data.mode;SET=s.data;if(s.data.ppe_pence)PRICE[0]=s.data.ppe_pence}}catch(e){}
+ try{const pr=await sb.from('prices').select('size,pence');(pr.data||[]).forEach(p=>{if(p.size>0)PRICE[p.size]=p.pence})}catch(e){}
  try{const {data}=await sb.auth.getSession();if(data.session)await setUser(data.session.user);else{ready=true;render()}}catch(e){ready=true;render()}
  sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&sess){sess=null;render()}});
  if(ORDERED||CANCELLED||PAID||UNPAID)try{history.replaceState(null,'','/')}catch(e){}
@@ -159,7 +159,7 @@ function banner(){
  return ''}
 function orderCard(o){
  const st=o.status==='dispatched'?`<span class="tag ready">Dispatched ${fmtD(o.dispatched_at)}</span>`:`<span class="tag warn">Being prepared</span>`;
- return `<div class="order"><h3>Order placed ${fmtD(o.paid_at||o.created_at)} ${st}</h3><div>${(o.lines||[]).map(l=>`${l.qty} × ${l.size}-sample kit`).join('<br>')}</div>
+ return `<div class="order"><h3>Order placed ${fmtD(o.paid_at||o.created_at)} ${st}</h3><div>${(o.lines||[]).map(l=>`${l.qty} × ${lineName(l)}`).join('<br>')}</div>
  <dl class="kv"><dt>Total</dt><dd>${gbp(o.total_pence)}${o.discount_pence>0?` (voucher ${esc(o.voucher_code)} saved ${gbp(o.discount_pence)})`:''}</dd></dl>
  ${orderKits(o)}${o.status==='dispatched'?'<p class="hint">Your kit is on its way. When it arrives, register it so we know where each sample was taken.</p>':'<p class="hint">We’ll email you as soon as it’s dispatched.</p>'}</div>`}
 function orderKits(o){const L=CK.filter(k=>k.order_id===o.id);if(!L.length)return '';
@@ -221,8 +221,9 @@ async function resendRes(c){const r=await opsCall({action:'resend_results',code:
 async function dl(p){const r=await sb.storage.from('reports').createSignedUrl(p,300,{download:'SampleTrace-'+view+'.pdf'});if(r.error)return toast('Could not open the report');DLINK={code:view,url:r.data.signedUrl};render();location.assign(DLINK.url)}
 
 /* ---------- shop (order more kits) ---------- */
-const cartUnits=()=>Object.values(CART).reduce((a,b)=>a+b,0);
-const cartLines=()=>[1,2,3,4,5].filter(s=>CART[s]>0).map(s=>({size:s,qty:CART[s]}));
+const cartUnits=()=>[1,2,3,4,5].reduce((a,s)=>a+CART[s],0);
+const lineName=l=>l.size===0?'protective equipment pack':l.size+'-sample kit';
+const cartLines=()=>[1,2,3,4,5,0].filter(s=>CART[s]>0).map(s=>({size:s,qty:CART[s]}));
 const cartKey=()=>JSON.stringify(cartLines())+'|'+VOUCHER;
 function localQuote(){const sub=cartLines().reduce((a,l)=>a+PRICE[l.size]*l.qty,0);return{subtotal_pence:sub,discount_pence:0,shipping_pence:sub>0?(SET.shipping_pence||0):0,total_pence:sub+(sub>0?(SET.shipping_pence||0):0),voucher_code:null,voucher_message:null}}
 function cartSet(s,d){CART[s]=Math.max(0,Math.min(20,CART[s]+d));shopMsg='';requote()}
@@ -235,6 +236,7 @@ function shopPanel(){
  const vmsg=VOUCHER&&QUOTE&&QUOTE.key===k&&QUOTE.voucher_message?`<div class="${QUOTE.voucher_code?'note ok':'note bad'}" style="margin-top:8px">${esc(QUOTE.voucher_message)}</div>`:'';
  return `<div class="panel" id="shop"><h2>Order more kits</h2><p class="sub">Delivered to your door. Choose how many of each.</p>
  <table style="min-width:0">${[1,2,3,4,5].map(s=>`<tr><td>${s}-sample kit<br><span class="hint">${gbp(PRICE[s])} each</span></td><td class="n"><span class="qty"><button onclick="cartSet(${s},-1)" aria-label="Remove one ${s}-sample kit" ${CART[s]<1?'disabled':''}>−</button><output aria-live="polite">${CART[s]}</output><button onclick="cartSet(${s},1)" aria-label="Add one ${s}-sample kit" ${CART[s]>=20?'disabled':''}>+</button></span></td></tr>`).join('')}</table>
+ <div class="ppe"><img src="ppe-pack.jpg?v=${BUILD}" alt="Protective equipment pack: an FFP3 mask, blue gloves and a white disposable coverall" width="474" height="410"><div class="ppe-b"><h3>Add a protective equipment pack</h3><p class="ppe-p">${gbp(PRICE[0])} per pack</p><p>Personal protective equipment (PPE) will protect your clothes from dust, particulates and fibres that may be released while respiratory protective equipment (RPE) will prevent the inhalation of airborne asbestos fibres.</p><p><b>What this pack contains:</b></p><ul><li>Disposable coverall</li><li>FFP3 respirator mask</li><li>Single-use gloves</li></ul><span class="qty"><button onclick="cartSet(0,-1)" aria-label="Remove one protective equipment pack" ${CART[0]<1?'disabled':''}>−</button><output aria-live="polite">${CART[0]}</output><button onclick="cartSet(0,1)" aria-label="Add one protective equipment pack" ${CART[0]>=20?'disabled':''}>+</button></span></div></div>
  <label for="vc">Voucher code</label><div class="row"><input id="vc" class="grow" value="${esc(VOUCHER)}" placeholder="Enter code" autocapitalize="characters" autocomplete="off" oninput="VOUCHER=this.value.trim().toUpperCase().replace(/\\s/g,'')" onkeydown="if(event.key==='Enter')applyVoucher()"><button class="s" onclick="applyVoucher()">Apply</button></div>${vmsg}
  ${u>0?`<table class="sum" style="min-width:0;margin-top:10px"><tr><td>Subtotal</td><td class="n">${gbp(q.subtotal_pence)}</td></tr>${q.discount_pence>0?`<tr><td style="color:var(--ok)">Voucher ${esc(q.voucher_code)}</td><td class="n" style="color:var(--ok)">−${gbp(q.discount_pence)}</td></tr>`:''}${q.shipping_pence>0?`<tr><td>Delivery</td><td class="n">${gbp(q.shipping_pence)}</td></tr>`:''}<tr class="tot"><td>Total</td><td class="n">${gbp(q.total_pence)}</td></tr></table>
  <h3 style="margin-top:14px">Delivery address</h3>
@@ -258,7 +260,7 @@ async function checkoutWeb(){
  const k=cartKey(),vOk=QUOTE&&QUOTE.key===k&&QUOTE.voucher_code?QUOTE.voucher_code:'';
  const r=await fnCall({action:'web',lines:cartLines(),voucher:vOk,delivery:{...d,line1:d.house.trim()+' '+d.line1.trim()}});busy=false;
  if(r.error){shopMsg=r.error;return render()}
- if(r.data.free){CART={1:0,2:0,3:0,4:0,5:0};QUOTE=null;toast('Thank you. Your order is confirmed.');await load();return}
+ if(r.data.free){CART={0:0,1:0,2:0,3:0,4:0,5:0};QUOTE=null;toast('Thank you. Your order is confirmed.');await load();return}
  location.assign(r.data.url)}
 
 /* ---------- lab ---------- */
