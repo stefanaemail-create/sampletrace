@@ -82,8 +82,9 @@ function addrForm(){const f=(k,l)=>`<label>${l}</label><input value="${esc(ADE[k
 async function saveAddr(){const e=ADE;const r=await sb.rpc('admin_set_order_address',{p_order:e.id,p_name:e.name,p_phone:e.phone,p_line1:e.line1,p_line2:e.line2,p_town:e.town,p_postcode:e.postcode});if(r.error){e.err=r.error.message;return render()}ADE=null;toast('Address saved');await load()}
 
 /* ---------- kits and labels ---------- */
-const KST=[['all','All'],['unsold','Not yet used'],['awaiting_payment','Awaiting payment'],['registered','Registered'],['lab','At the lab'],['ready','Results ready'],['undist','Not yet distributed']];
-function kMatch(k,st){return st==='all'||(st==='undist'?!k.distributed_at:st==='lab'?['received','analysis'].includes(k.status):k.status===st)}
+const KST=[['all','All'],['unsold','Not yet used'],['sold','Bought, not registered'],['awaiting_payment','Awaiting payment'],['registered','Registered'],['lab','At the lab'],['ready','Results ready'],['refunded','Refunded'],['undist','Not yet distributed']];
+const kSold=k=>!!(k.order_id||k.buyer_email||k.owner_id);
+function kMatch(k,st){return st==='all'||(st==='undist'?!k.distributed_at:st==='unsold'?k.status==='unsold'&&!kSold(k):st==='sold'?k.status==='unsold'&&kSold(k):st==='lab'?['received','analysis'].includes(k.status):k.status===st)}
 function kFilt0(){return AD.K.filter(k=>(KF.ch==='all'||k.channel===KF.ch)&&kMatch(k,KF.st)&&(!KF.q||k.code.includes(KF.q.toUpperCase().replace(/\s/g,''))||(k.buyer_email||'').toLowerCase().includes(KF.q.toLowerCase())))}
 let KS={k:'seq',d:1};
 const KSV={seq:k=>k.seq,code:k=>k.code,channel:k=>CHN[k.channel]||'',size:k=>k.size,status:k=>LBL[k.status]||k.status,created:k=>k.created_at,registered:k=>k.registered_at,distributed:k=>k.distributed_at,customer:k=>(k.buyer_email||'').toLowerCase()};
