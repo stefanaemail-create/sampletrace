@@ -28,7 +28,7 @@ function siteFoot(){
  <div><h4>Our service</h4>${lnk('how','How it works')}${lnk('kits','Kits and prices')}${lnk('faq','FAQ')}<a href="/register" onclick="goto('register');return false">Register a kit</a></div>
  <div><h4>Company</h4>${lnk('about','About us')}${lnk('contact','Contact us')}${lnk('signin','Sign in')}</div>
  <div><h4>Legal</h4>${leg('privacy')}${leg('terms')}${leg('cookies')}</div></div>
- <p class="fcopy">© 2026 Sample Trace Ltd. All rights reserved. <span>build ${BUILD}</span></p></div>`}
+ <p class="fcopy">© 2026 Sample Trace Ltd. All rights reserved. <span>version ${VERSION}</span></p></div>`}
 const FAQS=[
  ['What is asbestos and why test for it?','Asbestos is a fibrous mineral that was widely used in UK buildings until it was banned in 1999. Disturbing damaged asbestos materials can release fibres that are harmful when breathed in. You cannot tell by looking, so a laboratory test is the only way to be sure.'],
  ['Where could asbestos be in my home?','Materials that may contain asbestos include floor tiles, textured coatings, ceiling boards, pipe lagging, cement sheets, soffits and panels, especially in buildings built or refurbished before 2000.'],
