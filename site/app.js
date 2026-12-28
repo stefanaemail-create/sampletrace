@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=57,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=58,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -113,6 +113,7 @@ function render(){
  $('#banner').textContent=MODE==='test'?'TEST MODE: payments are not real. Test data will be cleared before launch.':'';
  $('#nav-host').innerHTML=siteNav();
  const dash=sess&&(route==='main'||route==='signin'),mk=!pg&&!printing&&ready&&route!=='register'&&!dash;
+ $('#ann').innerHTML=mk?'<div class="ann">UKAS-accredited lab report · Results 24 hours after your sample arrives* · Free postage to our lab</div>':'';
  $('#app').className=mk?'site':sess&&(vrole()==='admin'||vrole()==='lab')&&!pg&&!printing?'wide':'';
  if(!printing)document.title=BASETITLE;
  $('#app').innerHTML=sess&&MFA.gate?mfaPage():pg?page():printing?sheet():!ready?'<p class="sub" style="padding:24px">Loading…</p>':route==='register'?regPage():dash?({customer,admin,lab})[vrole()]():sitePage(route);
