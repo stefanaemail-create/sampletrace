@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=67,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=69,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -250,6 +250,33 @@ function shopPanel(){
  <div class="two" style="gap:0 12px"><div><label for="d5">Town or city</label><input id="d5" autocomplete="address-level2" value="${esc(DEL.town)}" oninput="DEL.town=this.value"></div><div><label for="d6">Postcode</label><input id="d6" autocomplete="postal-code" value="${esc(DEL.postcode)}" oninput="DEL.postcode=this.value"></div></div>
  <button class="p" id="paybtn" onclick="checkoutWeb()" ${busy?'disabled':''}>${q.total_pence>0?'Pay '+gbp(q.total_pence):'Place order'}</button><p class="hint">UK delivery only. Payments are taken securely by Stripe.</p>`:'<p class="hint" style="margin-top:10px">Choose at least one kit to continue.</p>'}
  <div class="err">${esc(shopMsg)}</div></div>`}
+
+const KDESC={1:'One material, such as a ceiling',2:'A ceiling and floor tiles',3:'A ceiling, floor tiles and a garage roof',4:'Four different materials',5:'Five different materials'};
+let CMORE=false;
+function cartPage(){
+ const k=cartKey(),q=QUOTE&&QUOTE.key===k?QUOTE:localQuote(),u=cartUnits(),lines=cartLines();
+ const vmsg=VOUCHER&&QUOTE&&QUOTE.key===k&&QUOTE.voucher_message?`<div class="${QUOTE.voucher_code?'note ok':'note bad'}" style="margin-top:8px">${esc(QUOTE.voucher_message)}</div>`:'';
+ const more=CMORE||CART[4]>0||CART[5]>0;
+ const row=s=>{const on=CART[s]>0;return `<div class="krow${on?' on':''}"><span class="kn">${s}</span><span class="kt"><span><b>${s} ${s>1?'samples':'sample'}</b>${s===2?' <em class="kpop">Popular</em>':''}</span><small>${KDESC[s]}</small></span><span class="kp">${gbp(PRICE[s])}</span>${on?`<span class="qty"><button onclick="cartSet(${s},-1)" aria-label="Remove one ${s}-sample kit">−</button><output aria-live="polite">${CART[s]}</output><button onclick="cartSet(${s},1)" aria-label="Add one ${s}-sample kit" ${CART[s]>=20?'disabled':''}>+</button></span>`:`<button class="kadd" onclick="cartSet(${s},1)" aria-label="Add a ${s}-sample kit">Add</button>`}</div>`};
+ const sumRows=lines.map(l=>`<div class="srow"><span>${l.qty} × ${esc(lineName(l))}</span><span>${gbp(PRICE[l.size]*l.qty)}</span></div>`).join('')||'<p class="hint">Your cart is empty. Choose a kit to begin.</p>';
+ const ppeOn=CART[0]>0;
+ return `<section class="cartp"><div class="wrap">
+ <div class="chd"><h1>Your cart</h1><span class="csteps"><b>1</b> Choose kits <i>›</i> <b>2</b> Your details <i>›</i> <b>3</b> Pay securely</span></div>
+ <div class="cgrid"><div class="ccol">
+ <div class="cbox"><h2>1. Choose your kits</h2>${[1,2,3].map(row).join('')}${more?[4,5].map(row).join(''):`<button class="kmore" onclick="CMORE=true;render()">Show 4 and 5 samples ▾</button>`}</div>
+ <div class="cbox ppe2"><img src="ppe-pack.svg?v=${BUILD}" alt="A respirator mask, a glove and a hooded coverall" width="180" height="560"><div class="ppe-b"><h3>Protective equipment pack <span>${gbp(PRICE[0])}</span></h3><p>Protective clothing (PPE) keeps dust and fibres off your clothes. A respirator (RPE) stops you breathing in airborne asbestos fibres. Wear both when you take your sample. Not included in the kit.</p><ul><li>Disposable coverall</li><li>FFP3 respirator mask</li><li>Single-use gloves</li></ul></div><button class="pbtn${ppeOn?' on':''}" onclick="cartSet(0,${ppeOn?-1:1})" aria-pressed="${ppeOn}">${ppeOn?'Added ✓':'Add to cart'}</button></div>
+ <div class="cbox"><h2>2. Your details <span>${sess?'':'· no account needed'}</span></h2>
+ ${sess?'':`<label for="d0">Email address</label><input id="d0" type="email" autocomplete="email" value="${esc(DEL.email)}" oninput="DEL.email=this.value"><p class="hint">We email your order confirmation here.</p>`}
+ <div class="two" style="gap:0 12px"><div><label for="d1">Full name</label><input id="d1" autocomplete="name" value="${esc(DEL.name)}" oninput="DEL.name=this.value"></div><div><label for="d2">Phone number</label><input id="d2" type="tel" autocomplete="tel" value="${esc(DEL.phone)}" oninput="DEL.phone=this.value"></div></div>
+ <div class="two" style="gap:0 12px"><div><label for="d3h">House number or name</label><input id="d3h" autocomplete="off" placeholder="For example 14, or Flat 2" value="${esc(DEL.house)}" oninput="DEL.house=this.value"></div><div><label for="d3">Street</label><input id="d3" autocomplete="address-line1" value="${esc(DEL.line1)}" oninput="DEL.line1=this.value"></div></div>
+ <label for="d4">Address line 2 (optional)</label><input id="d4" autocomplete="address-line2" value="${esc(DEL.line2)}" oninput="DEL.line2=this.value">
+ <div class="two" style="gap:0 12px"><div><label for="d5">Town or city</label><input id="d5" autocomplete="address-level2" value="${esc(DEL.town)}" oninput="DEL.town=this.value"></div><div><label for="d6">Postcode</label><input id="d6" autocomplete="postal-code" value="${esc(DEL.postcode)}" oninput="DEL.postcode=this.value"></div></div>
+ </div></div>
+ <aside class="csum"><h2>Order summary</h2>${sumRows}
+ <details class="vbox" ${VOUCHER?'open':''}><summary>Have a voucher code?</summary><div class="row"><input id="vc" class="grow" aria-label="Voucher code" value="${esc(VOUCHER)}" placeholder="Enter code" autocapitalize="characters" autocomplete="off" oninput="VOUCHER=this.value.trim().toUpperCase().replace(/\\s/g,'')" onkeydown="if(event.key==='Enter')applyVoucher()"><button class="s" onclick="applyVoucher()">Apply</button></div>${vmsg}</details>
+ ${u>0?`${q.discount_pence>0?`<div class="srow ok"><span>Voucher ${esc(q.voucher_code)}</span><span>−${gbp(q.discount_pence)}</span></div>`:''}<div class="srow mute"><span>Delivery</span><span>${q.shipping_pence>0?gbp(q.shipping_pence):'Free'}</span></div><div class="srow tot"><span>Total</span><span>${gbp(q.total_pence)}</span></div>`:''}
+ <button class="paybig" id="paybtn" onclick="${u>0?'checkoutWeb()':"shopMsg='Choose at least one kit to continue.';render()"}" ${busy?'disabled':''}>${u>0?(q.total_pence>0?'Pay '+gbp(q.total_pence):'Place order'):'Choose a kit'}</button>
+ <div class="err">${esc(shopMsg)}</div><p class="snote">Secure payment by Stripe<br>UK delivery only · Free postage to our lab</p></aside></div></div></section>`}
 function applyVoucher(){VBAD='';shopMsg='';requote(true)}
 async function checkoutWeb(){
  const d=DEL;shopMsg='';
