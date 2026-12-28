@@ -13,7 +13,7 @@ const NAV=[['main','Home'],['how','How it works'],['kits','Kits and prices'],['f
 const SITE_ROUTES=['how','kits','faq','about','contact','signin','cart'];
 let NAVOPEN=false,INTENT='';
 const lowPrice=()=>{const v=[1,2,3,4,5].map(s=>PRICE[s]).filter(Boolean);return v.length?Math.min(...v):0};
-function goto(r){NAVOPEN=false;setRoute(r);window.scrollTo(0,0)}
+function goto(r){THANKS=false;NAVOPEN=false;setRoute(r);window.scrollTo(0,0)}
 function orderNow(){INTENT='';if(cartUnits()===0&&route==='main'&&typeof HS!=='undefined'&&HS.c>=1&&HS.c<=5)CART[HS.c]=1;goto('cart');requote(true)}
 function siteNav(){
  const staff=staffUI(),items=staff?'':NAV.map(([r,l])=>{const lab=r==='main'&&sess?'My account':l,on=(r==='main'&&(route==='main'||(route==='signin'&&sess)))||route===r;return `<a href="/${r==='main'?'':r}" class="${on?'on':''}" ${on?'aria-current="page"':''} onclick="goto(${A(r)});return false">${lab}</a>`}).join('');
@@ -47,7 +47,7 @@ const emptyCat=(n,t)=>`<p class="empty">${t}</p>`;
 const sec=(c,alt)=>`<section class="sec ${alt?'alt':''}"><div class="wrap">${c}</div></section>`;
 const ctaBand=()=>`<section class="cta"><div class="wrap"><div class="ctab"><img src="kit-pouch.webp" alt="" width="110"><div class="ctat"><h2>Ready to find out?</h2><p>Kits from ${gbp(lowPrice())}, with free postage to our lab.</p></div><div class="row"><button class="p" onclick="orderNow()">Order a test kit</button><button class="s" onclick="goto('register')">Register a kit</button></div></div></div></section>`;
 function sitePage(r){
- const V=VOUCHER?`<div class="wrap"><div class="note ok" style="margin-top:14px">Voucher <b>${esc(VOUCHER)}</b> will be applied when you order. Sign in to continue.</div></div>`:'';
+ const V=VOUCHER?`<div class="wrap"><div class="note ok" style="margin-top:14px">Voucher <b>${esc(VOUCHER)}</b> will be applied at checkout.</div></div>`:'';
  if(r==='how')return hero('How it works','Four simple steps from order to results.','wave')+sec(stepCards())+sec(`<div class="two2"><div><h2 class="big">Taking your sample safely</h2><p>Read the instructions in your kit before you start. A few things to keep in mind:</p><ul class="tick"><li>Do not break, drill or sand the material.</li><li>Keep other people and pets away while you sample.</li><li>Take only the small amount needed, and seal it as instructed.</li><li>If the material is badly damaged or crumbling, stop and speak to a licensed professional.</li></ul></div><div class="card soft"><h3>Registering your kit</h3><p>Each kit has a unique code and a QR code on its label. Scan it, or choose Register a kit and type the code, then tell us where each sample was taken.</p><button class="p" onclick="goto('register')">Register a kit</button></div></div>`,1)+ctaBand();
  if(r==='kits')return hero('Kits and prices','Choose how many samples you need.','jump')+V+sec(priceCards())+sec(`<h2 class="big">What is included</h2><div class="cards3"><div class="card"><span class="icb">${ic('box')}</span><h3>Sampling kit</h3><p>Everything you need to take your samples, with a unique code on every kit.</p></div><div class="card"><span class="icb">${ic('flask')}</span><h3>Laboratory analysis</h3><p>Your samples are analysed by our laboratory for the presence of asbestos.</p></div><div class="card"><span class="icb">${ic('doc')}</span><h3>Online report</h3><p>Sign in to track your kit and download your laboratory report.</p></div></div>`,1)+ctaBand();
  if(r==='faq')return hero('Frequently asked questions','Quick answers about asbestos testing with Sample Trace.','think')+sec(faqList(FAQS))+ctaBand();
@@ -57,4 +57,4 @@ function sitePage(r){
  if(r==='cart')return `<section class="signin"><div class="wrap narrow">${V}${shopPanel()}</div></section>`;
  if(r==='signin')return `<section class="signin"><div class="wrap narrow"><h1>Sign in</h1><p class="sub">${INTENT==='order'?'Sign in or create your account to order a kit.':'Sign in to your account. New here? Enter your email and we will create your account.'} No password needed.</p>${V}${login()}</div></section>`;
  /* home: the illustrated design */
- return `<div class="hh">${houseHome()}</div>${V}`}
+ return `${THANKS&&!sess?`<div class="wrap"><div class="note ok" style="margin-top:14px"><div><b>Thank you for your order.</b> We are confirming your payment and have emailed you a confirmation. Want to see your order and results? <a href="/signin" onclick="INTENT='';goto('signin');return false" style="font-weight:700">Sign in to your account</a> with the same email address.</div></div></div>`:''}<div class="hh">${houseHome()}</div>${V}`}
