@@ -56,4 +56,4 @@ function sitePage(r){
  if(r==='notfound')return `<section class="wrap"><div class="err404"><b>404</b><h1>Page not found</h1><p>Sorry, we can’t find that page. The link may be old or mistyped.</p><div class="row"><button class="p" style="margin:0" onclick="goto('main')">Go to the homepage</button><button class="s" onclick="goto('kits')">See kits and prices</button><button class="s" onclick="goto('register')">Register a kit</button></div></div></section>`;
  if(r==='signin')return `<section class="signin"><div class="wrap narrow"><h1>Sign in</h1><p class="sub">${INTENT==='order'?'Sign in or create your account to order a kit.':'Sign in to your account. New here? Enter your email and we will create your account.'} No password needed.</p>${V}${login()}</div></section>`;
  /* home: the illustrated design */
- return `<div class="hh">${houseHome()}</div>${V}${ctaBand()}`}
+ return `<div class="hh">${houseHome()}</div>${V}`}
