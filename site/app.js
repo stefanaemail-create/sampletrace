@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=74,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=75,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -19,7 +19,7 @@ let sess=null,pend=null,msg='',view=null,draft=null,pg=null,printing=null,regDon
 let MODE='test',SET={shipping_pence:0},PRICE={0:1500,1:2900,2:4900,3:6900,4:8900,5:10900};
 let CK=[],CORD=[],PROFILE={},LQ=[],LN=[],TL=[],LV=null,cf='all',ctab='kits';
 const BASETITLE=document.title;
-let CART={0:0,1:0,2:0,3:0,4:0,5:0},VOUCHER=(qp.get('voucher')||'').toUpperCase(),VBAD='',QUOTE=null,qT=null,DEL={email:'',name:'',phone:'',house:'',line1:'',line2:'',town:'',postcode:''},shopMsg='',busy=false;
+let CART={0:0,1:0,2:0,3:0,4:0,5:0},VOUCHER=(qp.get('voucher')||'').toUpperCase(),VBAD='',QUOTE=null,qT=null,DEL={email:'',name:'',phone:'',house:'',line1:'',line2:'',town:'',postcode:''},shopMsg='',busy=false,AGREE=false;
 const ORDERED=qp.get('ordered'),CANCELLED=qp.get('cancelled'),PAID=qp.get('paid'),UNPAID=qp.get('unpaid');
 let OPENKIT=normCode(qp.get('kit')||''),QCODE=normCode(qp.get('code')||''),tried=false,DLINK=null;
 const ROUTES=['register','how','kits','faq','about','contact','signin','cart'];
@@ -43,7 +43,7 @@ const mLabel=m=>new Date(m+'-01T12:00:00').toLocaleDateString('en-GB',{month:'sh
 /* ---------- footer pages ---------- */
 const PAGES={
  privacy:['Privacy policy','<p>We collect your email address, name, phone number, delivery address, sample locations and results so we can deliver your kit and your test. Results are shown only to the person who registered the kit. The laboratory sees your kit code, your sample details and your name. We email your results to you ourselves. If you register a kit bought elsewhere we also keep your address, only so we can post a free replacement kit if a sample can’t be tested. Payments are handled by Stripe; we never see or store your card details. You can ask us to delete your data at any time.</p>'],
- terms:['Terms and conditions','<p>Placeholder: terms of sale, delivery, voucher terms, safe sampling instructions, limits of the service, refunds and liability.</p>'],
+ terms:['Terms and conditions','<h3>Taking and handling samples</h3><p>You decide whether to take a sample. You collect it, handle it and post it yourself. By ordering a kit you accept that you do all of this at your own risk.</p><p>Sample Trace accepts no responsibility or liability for you collecting, handling or disturbing any material that may contain asbestos. Please read the safety instructions in your kit before you begin. Protective equipment is sold separately.</p><p>Nothing in these terms limits any right you have by law that cannot be limited.</p><p class="hint">The remaining sections (delivery, vouchers, refunds and the limits of the service) are still to be added.</p>'],
  cookies:['Cookies','<p>This site only uses browser storage that is needed to keep you signed in. It does not use advertising or analytics cookies.</p>']};
 const page=()=>{const p=PAGES[pg];return `<div class="panel"><button class="s" onclick="pg=null;render()">Back</button><h2 style="margin-top:12px">${p[0]}</h2>${p[1]}<div class="note">Check this wording before launch.</div></div>`};
 
@@ -277,6 +277,7 @@ function cartPage(){
  <aside class="csum"><h2>Order summary</h2>${sumRows}
  <details class="vbox" ${VOUCHER?'open':''}><summary>Have a voucher code?</summary><div class="row"><input id="vc" class="grow" aria-label="Voucher code" value="${esc(VOUCHER)}" placeholder="Enter code" autocapitalize="characters" autocomplete="off" oninput="VOUCHER=this.value.trim().toUpperCase().replace(/\\s/g,'')" onkeydown="if(event.key==='Enter')applyVoucher()"><button class="s" onclick="applyVoucher()">Apply</button></div>${vmsg}</details>
  ${u>0?`${q.discount_pence>0?`<div class="srow ok"><span>Voucher ${esc(q.voucher_code)}</span><span>−${gbp(q.discount_pence)}</span></div>`:''}<div class="srow mute"><span>Delivery</span><span>${q.shipping_pence>0?gbp(q.shipping_pence):'Free'}</span></div><div class="srow tot"><span>Total</span><span>${gbp(q.total_pence)}</span></div>`:''}
+ ${u>0?`<label class="agree"><input type="checkbox" id="agr" ${AGREE?'checked':''} onchange="AGREE=this.checked;shopMsg=''"><span>I accept the <a href="#" onclick="pg='terms';render();window.scrollTo(0,0);return false">Terms and conditions</a> and understand that I take and handle every sample at my own risk. Sample Trace accepts no liability for collecting, handling or disturbing materials that may contain asbestos.</span></label>`:''}
  <button class="paybig" id="paybtn" onclick="${u>0?'checkoutWeb()':"shopMsg='Choose at least one kit to continue.';render()"}" ${busy?'disabled':''}>${u>0?(q.total_pence>0?'Pay '+gbp(q.total_pence):'Place order'):'Choose a kit'}</button>
  <div class="err">${esc(shopMsg)}</div><p class="snote">Secure payment by Stripe<br>UK delivery only · Free postage to our lab</p></aside></div></div></section>`}
 function applyVoucher(){VBAD='';shopMsg='';requote(true)}
@@ -287,6 +288,7 @@ async function checkoutWeb(){
  else if(d.house.trim().length<1)shopMsg='Enter your house number or name.';
  else if(d.line1.trim().length<3||d.town.trim().length<2)shopMsg='Enter your street and town or city.';
  else if(!/^[A-Za-z]{1,2}[0-9][A-Za-z0-9]? ?[0-9][A-Za-z]{2}$/.test(d.postcode.trim()))shopMsg='Enter a valid UK postcode.';
+ else if(!AGREE)shopMsg='Please tick the box to accept the terms and conditions.';
  if(shopMsg)return render();
  busy=true;render();toast('Taking you to secure payment…');
  const k=cartKey(),vOk=QUOTE&&QUOTE.key===k&&QUOTE.voucher_code?QUOTE.voucher_code:'';

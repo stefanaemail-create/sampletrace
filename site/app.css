@@ -428,3 +428,6 @@ header{background:#20252B;color:#fff;border-bottom:0;box-shadow:none}
 
 /* build 73: five-stage kit tracker */
 .cbl{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;font-size:12px;text-align:center}
+
+/* build 75: terms tick box in the cart */
+.agree{display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;font-size:13.5px;line-height:1.45;color:#3a4047;cursor:pointer}.agree input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:#20252B}.agree a{color:#20252B;font-weight:700}
