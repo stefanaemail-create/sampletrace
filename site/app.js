@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=72,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=73,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -128,8 +128,8 @@ function drawQR(){document.querySelectorAll('.qr').forEach(e=>{try{const q=qrcod
 const n=(f)=>CK.filter(f).length;
 const unsent=k=>k.status==='unsold'&&CORD.some(o=>o.id===k.order_id&&o.status==='paid');
 function chipOf(k){if(unsent(k))return '<span class="cchip grey">Being prepared</span>';const m={unsold:['Needs registering','warn'],awaiting_payment:['Awaiting payment','warn'],registered:['Registered','grey'],received:['At the lab','blue'],analysis:['Being tested','blue'],ready:['Results ready','ok'],problem:['Replacement on its way','warn'],refunded:['Refunded','grey']}[k.status]||[LBL[k.status]||k.status,'grey'];return `<span class="cchip ${m[1]}">${m[0]}</span>`}
-function barOf(k){const n={unsold:0,awaiting_payment:0,registered:1,received:2,analysis:3,ready:4,problem:4,refunded:0}[k.status]||0;
- return `<div class="cbar" aria-hidden="true">${[1,2,3,4].map(i=>`<i class="${i<=n?(k.status==='ready'&&i===4?'g':'d'):(k.status==='analysis'&&i===3?'y':'')}"></i>`).join('')}</div><div class="cbl"><span>Registered</span><span>At the lab</span><span>Tested</span><span>Results</span></div>`}
+function barOf(k){const n=unsent(k)?0:{unsold:1,awaiting_payment:0,registered:2,received:3,analysis:3,ready:5,problem:5,refunded:0}[k.status]||0;
+ return `<div class="cbar" aria-hidden="true">${[1,2,3,4,5].map(i=>`<i class="${i<=n?(k.status==='ready'&&i===5?'g':'d'):(k.status==='analysis'&&i===4?'y':'')}"></i>`).join('')}</div><div class="cbl"><span>Dispatched</span><span>Registered</span><span>At the lab</span><span>Tested</span><span>Results</span></div>`}
 function kitCard(k){
  const msg={unsold:unsent(k)?'We are preparing your kit. We will email you when it has been posted. You can register it once it arrives.':'This kit has arrived. Register it so we know where each sample was taken.',awaiting_payment:'This kit is waiting for payment before it can be registered.',registered:'Follow the leaflet in your kit, collect your samples and post them to the lab. Postage is free.',received:'The lab has your '+(k.size>1?'samples':'sample')+'. Results appear here 24 hours after '+(k.size>1?'they':'it')+' arrived.',analysis:'The lab is testing your '+(k.size>1?'samples':'sample')+' now.',ready:'Your results are ready to view and download.',problem:'We couldn’t test your samples. A free replacement kit is on its way.',refunded:'This kit has been refunded, so it can no longer be registered or tested.'}[k.status]||'';
  const btn=unsent(k)?'':k.status==='unsold'?`<button class="cbtn y" onclick="regKit(${A(k.code)})">Register this kit</button>`:k.status==='awaiting_payment'?`<button class="cbtn y" onclick="payNow(${A(k.code)})">Pay now</button>`:k.status==='ready'?`<button class="cbtn g" onclick="view=${A(k.code)};render()">View results</button>`:`<button class="cbtn" onclick="view=${A(k.code)};render()">${k.status==='registered'?'See your next steps':'View kit'}</button>`;

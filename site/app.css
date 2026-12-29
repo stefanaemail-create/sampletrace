@@ -425,3 +425,6 @@ header{background:#20252B;color:#fff;border-bottom:0;box-shadow:none}
 /* build 71: pounds big, pence small and raised */
 .px{display:inline-flex;align-items:flex-start;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}.px .pc,.px .pp{font-size:.5em;font-weight:700;line-height:1;margin-top:.14em}.px .pc{margin-right:.08em}.px .pp{margin-left:.08em}
 .kp{font-size:26px}
+
+/* build 73: five-stage kit tracker */
+.cbl{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;font-size:12px;text-align:center}
