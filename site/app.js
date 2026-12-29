@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=76,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=77,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -283,9 +283,10 @@ function cartPage(){
  <div class="err">${esc(shopMsg)}</div><div class="pm"><h3>Payment methods</h3><div class="pmr"><span>Visa</span><span>Mastercard</span><span>American Express</span><span>Apple Pay</span><span>Google Pay</span></div><p>Secure card checkout powered by Stripe</p></div>
  <ul class="perks"><li>1st class postage to you, UK delivery only</li><li>Free postage to our lab</li><li>14-day returns on unopened kits</li></ul></aside></div></div></section>`}
 const CUTOFF_H=14; /* orders placed before this hour (UK time), Monday to Friday, are posted the same day */
-function dispatchMsg(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'long',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date()).map(x=>[x.type,x.value])),h=+p.hour%24,m=+p.minute,wd=p.weekday,work=!['Saturday','Sunday'].includes(wd);
- if(work&&h<CUTOFF_H){const t=(CUTOFF_H-h)*60-m,hh=Math.floor(t/60),mm=t%60;return `Order within <b class="gr">${hh}hr${hh===1?'':'s'} ${mm}min${mm===1?'':'s'}</b> and we’ll post your kit <b class="gr">today</b> by 1st class.`}
- const nxt={Monday:'tomorrow',Tuesday:'tomorrow',Wednesday:'tomorrow',Thursday:'tomorrow'}[wd];return `Order now and we’ll post your kit by 1st class <b class="gr">${work&&nxt?nxt:'on Monday'}</b>.`}
+function dispatchMsg(){const D=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'long',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date()).map(x=>[x.type,x.value])),now=(+p.hour%24)*60+(+p.minute),wd=D.indexOf(p.weekday);
+ let off=0,left;if(wd<=4&&now<CUTOFF_H*60)left=CUTOFF_H*60-now;else{off=1;while((wd+off)%7>4)off++;left=off*1440-now+CUTOFF_H*60}
+ const post=(wd+off)%7;let dl=1;while((post+dl)%7>4)dl++;const day=D[(post+dl)%7],hh=Math.floor(left/60),mm=left%60;
+ return `Receive by <b class="gr">${day}</b> with 1st class postage. Order within <b class="gr">${hh}hr${hh===1?'':'s'} ${mm}min${mm===1?'':'s'}</b>.`}
 setInterval(()=>{const e=document.getElementById('cdt');if(e)e.innerHTML=dispatchMsg()},20000);
 function applyVoucher(){VBAD='';shopMsg='';requote(true)}
 async function checkoutWeb(){
