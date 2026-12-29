@@ -1,21 +1,21 @@
 /* Sample Trace – admin area (orders, kits and labels, vouchers, customers, settings, go live). The sales dashboard is in dash.js. */
-let AD={K:[],O:[],R:[],V:[],C:[],S:[],INV:[],P:null},ATAB='dash',ordTab='todo',KF={ch:'all',st:'all',q:''},SEL=new Set(),VSEL=new Set(),CUQ='',CUV=null,FIG=false,RFC=null,LOWSTOCK=10;
+let AD={K:[],O:[],R:[],V:[],C:[],S:[],INV:[],P:null,B:[]},ATAB='dash',ordTab='todo',KF={ch:'all',st:'all',q:''},SEL=new Set(),VSEL=new Set(),CUQ='',CUV=null,FIG=false,RFC=null,LOWSTOCK=10;
 let GEN={ch:'amazon',size:1,qty:21},VG={mode:'batch',percent:10,qty:10,custom:'',max:'',exp:'',label:''},GL={st:null,txt:'',busy:false},SAVEMSG='';
-const ATABS=[['dash','Sales dashboard'],['orders','Orders'],['kits','Kits and labels'],['lookup','Kit lookup'],['vouchers','Vouchers'],['customers','Customers'],['team','Team and users'],['settings','Settings']];
+const ATABS=[['dash','Sales dashboard'],['orders','Orders'],['kits','Kits and labels'],['lookup','Kit lookup'],['vouchers','Vouchers'],['customers','Customers'],['team','Team and users'],['biz','Business administration'],['settings','Settings']];
 const KCOLS='seq,code,channel,size,status,owner_id,buyer_email,order_id,created_at,distributed_at,registered_at,paid_at,amount_pence';
 
 async function loadAdmin(){
- const[K,o,r,v,c,s,tl,gp,inv]=await Promise.all([
+ const[K,o,r,v,c,s,tl,gp,inv,biz]=await Promise.all([
   fetchAll(()=>sb.from('kits').select(KCOLS).order('seq',{ascending:true})),
   sb.from('orders').select('*').in('status',['paid','dispatched','awaiting_address','refunded']).order('created_at',{ascending:false}),
   sb.from('voucher_redemptions').select('code,order_id,discount_pence,at').order('at',{ascending:false}),
   sb.from('vouchers').select('*').order('created_at',{ascending:false}),
-  sb.rpc('admin_customers'),sb.from('staff').select('email,role').order('email'),sb.rpc('lab_timeline'),sb.rpc('golive_preview'),sb.from('staff_invites').select('email,role,created_at').order('created_at')]);
- AD.K=K;AD.O=o.data||[];AD.R=r.data||[];AD.V=v.data||[];AD.C=c.data||[];AD.S=s.data||[];TL=tl.data||[];AD.P=gp.data||null;AD.INV=inv.data||[];
+  sb.rpc('admin_customers'),sb.from('staff').select('email,role').order('email'),sb.rpc('lab_timeline'),sb.rpc('golive_preview'),sb.from('staff_invites').select('email,role,created_at').order('created_at'),sb.from('business_reminders').select('*').order('due_date',{ascending:true,nullsFirst:false})]);
+ AD.K=K;AD.O=o.data||[];AD.R=r.data||[];AD.V=v.data||[];AD.C=c.data||[];AD.S=s.data||[];TL=tl.data||[];AD.P=gp.data||null;AD.INV=inv.data||[];AD.B=biz.data||[];
  const err=[o,r,v,c,s,tl].find(x=>x.error);if(err)toast('Some data did not load: '+err.error.message);
  buildEV()}
 
-const ASUB={dash:'Sales, registrations and what needs your attention.',orders:'Website orders to dispatch and dispatched.',kits:'Create codes, print labels, and see where every kit is.',lookup:'Type a kit code to answer a customer enquiry. Every lookup is logged.',vouchers:'Voucher codes and how often they have been used.',customers:'Everyone who has registered a kit or ordered.',team:'Who can sign in to the lab and admin areas.',settings:'Prices, payments and going live.'};
+const ASUB={biz:'Renewals and deadlines with a countdown. You get an email when one is close.',dash:'Sales, registrations and what needs your attention.',orders:'Website orders to dispatch and dispatched.',kits:'Create codes, print labels, and see where every kit is.',lookup:'Type a kit code to answer a customer enquiry. Every lookup is logged.',vouchers:'Voucher codes and how often they have been used.',customers:'Everyone who has registered a kit or ordered.',team:'Who can sign in to the lab and admin areas.',settings:'Prices, payments and going live.'};
 function attention(){
  const od=(TL||[]).filter(t=>['received','analysis'].includes(t.status)&&t.received_at&&Date.now()-new Date(t.received_at)>864e5).length,
   pay=AD.K.filter(k=>k.status==='awaiting_payment').length,todo=AD.O.filter(o=>o.status==='paid').length,
@@ -38,7 +38,7 @@ function overview(){
 function admin(){
  const todo=AD.O.filter(o=>o.status==='paid').length,t=ATABS.find(x=>x[0]===ATAB)||ATABS[0];
  return `<div class="adm"><div class="ahead"><div><h1 class="ptitle" style="margin-top:0">${t[1]==='Sales dashboard'?'Dashboard':esc(t[1])}</h1><p class="psub" style="margin-bottom:0">${ASUB[ATAB]||''}</p></div>${MODE==='test'?'<span class="tmode">TEST MODE · payments are not real</span>':''}</div><div class="tabs atabs" role="tablist">${ATABS.map(([k,l])=>`<button class="tab ${ATAB===k?'on':''}" role="tab" aria-selected="${ATAB===k}" onclick="ATAB=${A(k)};render();window.scrollTo(0,0)">${l}${k==='orders'&&todo?` <span class="tag warn">${todo}</span>`:''}</button>`).join('')}</div>`+
-  (ATAB==='dash'?attention()+overview():'')+({dash:()=>FIG?dashboard():'',orders:ordersTab,kits:kitsTab,lookup:lookupTab,vouchers:vouchersTab,customers:customersTab,team:teamTab,settings:settingsTab})[ATAB]()+'</div>'}
+  (ATAB==='dash'?attention()+overview():'')+({dash:()=>FIG?dashboard():'',orders:ordersTab,kits:kitsTab,lookup:lookupTab,vouchers:vouchersTab,customers:customersTab,team:teamTab,biz:bizTab,settings:settingsTab})[ATAB]()+'</div>'}
 
 /* ---------- helpers ---------- */
 const csvCell=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
@@ -253,3 +253,29 @@ function lookupView(r){
  return `<section class="lksum"><span class="code lkc">${esc(k.code)}</span><span class="cchip ${k.status==='ready'?'ok':['received','analysis'].includes(k.status)?'blue':['unsold','awaiting_payment'].includes(k.status)?'warn':''}">${esc(LKST[k.status]||k.status)}</span><span class="lkm">${esc(LKCH[k.channel]||k.channel)} · ${k.size}-sample kit</span><span style="flex:1"></span>${cert}</section>${same}
  <div class="lkg"><div class="lkl"><div class="panel"><h3>Customer</h3>${tbl(who+buyer)}</div><div class="panel"><h3>Payment</h3>${tbl(pay)}</div><div class="panel"><h3>Samples and results</h3>${samples}${r.report?`<p class="hint">Certificate uploaded ${dt(r.report.uploaded_at)}${r.report.by?' by '+esc(r.report.by):''}.</p>`:'<p class="hint">No results PDF uploaded yet.</p>'}</div><div class="panel"><h3>Lab notes</h3>${notes}</div></div>
  <div class="lkr"><div class="panel"><h3>Timeline</h3>${timeline}</div><div class="panel"><h3>Key dates</h3>${tbl(dates)}</div></div></div>`}
+
+/* ---------- business administration: renewals and deadlines ---------- */
+let BZ={id:null,title:'',due:'',days:15,notes:''};
+const bizLeft=d=>d?Math.round((new Date(d+'T00:00:00Z')-new Date(new Date().toISOString().slice(0,10)+'T00:00:00Z'))/864e5):null;
+function bizTab(){
+ const rows=AD.B.map(b=>{const n=bizLeft(b.due_date),cls=n===null?'':n<0?'bad':n<=b.remind_days?'warn':'ready',
+  txt=n===null?'No date yet':n<0?'Overdue by '+(-n)+' day'+(n===-1?'':'s'):n===0?'Due today':n===1?'Tomorrow':n+' days to go';
+  const when=b.due_date?new Date(b.due_date+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}):'–';
+  return `<tr><td><b>${esc(b.title)}</b>${b.notes?`<div class="hint" style="margin:2px 0 0">${esc(b.notes)}</div>`:''}</td><td>${when}</td><td><span class="tag ${cls}">${txt}</span></td><td>${b.remind_days} days before</td><td style="white-space:nowrap"><button class="s" onclick="bizEdit(${A(b.id)})">Edit</button> <button class="s" onclick="bizDel(${A(b.id)})">Delete</button></td></tr>`}).join('');
+ const soon=AD.B.filter(b=>{const n=bizLeft(b.due_date);return n!==null&&n<=b.remind_days}).length;
+ return `${soon?`<div class="panel" style="border-color:#FFE14A;background:#FFFBE6"><b>${soon} item${soon===1?' is':'s are'} due soon.</b> A reminder email goes to the admin team each morning until you change the date.</div>`:''}
+ <div class="panel"><h2>Renewals and deadlines (${AD.B.length})</h2><div class="scroll"><table><tr><th>What</th><th>Date</th><th>Countdown</th><th>Reminder starts</th><th></th></tr>${rows||'<tr><td colspan="5" class="empty">Nothing added yet.</td></tr>'}</table></div>
+ <p class="hint">Reminder emails go to everyone with admin access, once a day, starting when an item is within its reminder period (15 days by default). After you renew something, change its date to the next renewal.</p></div>
+ <div class="panel"><h2>${BZ.id?'Edit item':'Add an item'}</h2>
+ <label for="bzt">What is it?</label><input id="bzt" value="${esc(BZ.title)}" placeholder="e.g. Business insurance renewal">
+ <div class="two"><div><label for="bzd">Date it is due</label><input id="bzd" type="date" value="${esc(BZ.due)}"></div><div><label for="bzn">Start reminding me (days before)</label><input id="bzn" type="number" min="1" max="365" value="${BZ.days}"></div></div>
+ <label for="bzo">Note (optional)</label><input id="bzo" value="${esc(BZ.notes)}" placeholder="e.g. Where to renew, who to call">
+ <div class="row"><button class="p" onclick="bizSave()">${BZ.id?'Save changes':'Add'}</button>${BZ.id?`<button class="s" onclick="BZ={id:null,title:'',due:'',days:15,notes:''};render()">Cancel</button>`:''}<button class="s" onclick="bizTest()">Send me the reminder email now</button></div></div>`}
+function bizRead(){BZ.title=$('#bzt').value.trim();BZ.due=$('#bzd').value;BZ.days=parseInt($('#bzn').value,10)||15;BZ.notes=$('#bzo').value.trim()}
+async function bizSave(){bizRead();if(!BZ.title)return toast('Type what it is first.');if(!BZ.due)return toast('Choose the date it is due.');
+ const row={title:BZ.title,due_date:BZ.due,remind_days:Math.min(365,Math.max(1,BZ.days)),notes:BZ.notes||null,last_emailed_on:null};
+ const r=BZ.id?await sb.from('business_reminders').update(row).eq('id',BZ.id):await sb.from('business_reminders').insert(row);
+ if(r.error)return toast('Could not save: '+r.error.message);BZ={id:null,title:'',due:'',days:15,notes:''};toast('Saved');await load()}
+function bizEdit(id){const b=AD.B.find(x=>x.id===id);if(!b)return;BZ={id:b.id,title:b.title,due:b.due_date||'',days:b.remind_days,notes:b.notes||''};render();window.scrollTo(0,document.body.scrollHeight)}
+async function bizDel(id){const b=AD.B.find(x=>x.id===id);if(!b||!confirm('Delete "'+b.title+'"?'))return;const r=await sb.from('business_reminders').delete().eq('id',id);if(r.error)return toast('Could not delete: '+r.error.message);await load()}
+async function bizTest(){const r=await opsCall({action:'run_business_reminders',force:true});toast(r.error?r.error:r.data&&r.data.n?'Sent. Check your inbox.':'Nothing is within its reminder period yet, so there is nothing to send.')}
