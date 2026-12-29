@@ -421,3 +421,7 @@ header{background:#20252B;color:#fff;border-bottom:0;box-shadow:none}
 @media(max-width:860px){.cgrid{grid-template-columns:minmax(0,1fr)}.csum{position:static}.ppe2{flex-wrap:wrap}.pbtn{width:100%}}
 
 .cbox .two{grid-template-columns:1fr 1fr}@media(max-width:520px){.cbox .two{grid-template-columns:1fr}}
+
+/* build 71: pounds big, pence small and raised */
+.px{display:inline-flex;align-items:flex-start;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}.px .pc,.px .pp{font-size:.5em;font-weight:700;line-height:1;margin-top:.14em}.px .pc{margin-right:.08em}.px .pp{margin-left:.08em}
+.kp{font-size:26px}

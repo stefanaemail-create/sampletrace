@@ -1,11 +1,12 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=70,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=71,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const A=x=>JSON.stringify(String(x)).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); // safe JS string inside an onclick="…"
 const gbp=p=>'£'+((p||0)/100).toFixed(2).replace(/\.00$/,'');
+const pxHtml=p=>{const v=Math.round(p||0),l=Math.floor(v/100),c=v%100;return `<span class="px" aria-label="${gbp(v)}"><span class="pc" aria-hidden="true">£</span><span aria-hidden="true">${l}</span>${c?`<span class="pp" aria-hidden="true">${String(c).padStart(2,'0')}</span>`:''}</span>`};
 const fmtD=t=>t?new Date(t).toLocaleDateString('en-GB'):'–';
 const fmtDT=t=>t?new Date(t).toLocaleString('en-GB'):'–';
 const LBL={unsold:'Not registered',awaiting_payment:'Awaiting payment',registered:'Registered',received:'Received at lab',analysis:'In analysis',ready:'Results ready',problem:'Sample problem',refunded:'Refunded'};
@@ -257,7 +258,7 @@ function cartPage(){
  const k=cartKey(),q=QUOTE&&QUOTE.key===k?QUOTE:localQuote(),u=cartUnits(),lines=cartLines();
  const vmsg=VOUCHER&&QUOTE&&QUOTE.key===k&&QUOTE.voucher_message?`<div class="${QUOTE.voucher_code?'note ok':'note bad'}" style="margin-top:8px">${esc(QUOTE.voucher_message)}</div>`:'';
  const more=CMORE||CART[4]>0||CART[5]>0;
- const row=s=>{const on=CART[s]>0;return `<div class="krow${on?' on':''}"><span class="kn">${s}</span><span class="kt"><span><b>${s} ${s>1?'samples':'sample'}</b>${s===2?' <em class="kpop">Popular</em>':''}</span><small>${KDESC[s]}</small></span><span class="kp">${gbp(PRICE[s])}</span>${on?`<span class="qty"><button onclick="cartSet(${s},-1)" aria-label="Remove one ${s}-sample kit">−</button><output aria-live="polite">${CART[s]}</output><button onclick="cartSet(${s},1)" aria-label="Add one ${s}-sample kit" ${CART[s]>=20?'disabled':''}>+</button></span>`:`<button class="kadd" onclick="cartSet(${s},1)" aria-label="Add a ${s}-sample kit">Add</button>`}</div>`};
+ const row=s=>{const on=CART[s]>0;return `<div class="krow${on?' on':''}"><span class="kn">${s}</span><span class="kt"><span><b>${s} ${s>1?'samples':'sample'}</b>${s===2?' <em class="kpop">Popular</em>':''}</span><small>${KDESC[s]}</small></span><span class="kp">${pxHtml(PRICE[s])}</span>${on?`<span class="qty"><button onclick="cartSet(${s},-1)" aria-label="Remove one ${s}-sample kit">−</button><output aria-live="polite">${CART[s]}</output><button onclick="cartSet(${s},1)" aria-label="Add one ${s}-sample kit" ${CART[s]>=20?'disabled':''}>+</button></span>`:`<button class="kadd" onclick="cartSet(${s},1)" aria-label="Add a ${s}-sample kit">Add</button>`}</div>`};
  const sumRows=lines.map(l=>`<div class="srow"><span>${l.qty} × ${esc(lineName(l))}</span><span>${gbp(PRICE[l.size]*l.qty)}</span></div>`).join('')||'<p class="hint">Your cart is empty. Choose a kit to begin.</p>';
  const ppeOn=CART[0]>0;
  return `<section class="cartp"><div class="wrap">
