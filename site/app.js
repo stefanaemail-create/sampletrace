@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=75,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=76,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -43,7 +43,7 @@ const mLabel=m=>new Date(m+'-01T12:00:00').toLocaleDateString('en-GB',{month:'sh
 /* ---------- footer pages ---------- */
 const PAGES={
  privacy:['Privacy policy','<p>We collect your email address, name, phone number, delivery address, sample locations and results so we can deliver your kit and your test. Results are shown only to the person who registered the kit. The laboratory sees your kit code, your sample details and your name. We email your results to you ourselves. If you register a kit bought elsewhere we also keep your address, only so we can post a free replacement kit if a sample can’t be tested. Payments are handled by Stripe; we never see or store your card details. You can ask us to delete your data at any time.</p>'],
- terms:['Terms and conditions','<h3>Taking and handling samples</h3><p>You decide whether to take a sample. You collect it, handle it and post it yourself. By ordering a kit you accept that you do all of this at your own risk.</p><p>Sample Trace accepts no responsibility or liability for you collecting, handling or disturbing any material that may contain asbestos. Please read the safety instructions in your kit before you begin. Protective equipment is sold separately.</p><p>Nothing in these terms limits any right you have by law that cannot be limited.</p><p class="hint">The remaining sections (delivery, vouchers, refunds and the limits of the service) are still to be added.</p>'],
+ terms:['Terms and conditions','<h3>Taking and handling samples</h3><p>You decide whether to take a sample. You collect it, handle it and post it yourself. By ordering a kit you accept that you do all of this at your own risk.</p><p>Sample Trace accepts no responsibility or liability for you collecting, handling or disturbing any material that may contain asbestos. Please read the safety instructions in your kit before you begin. Protective equipment is sold separately.</p><h3>Returns</h3><p>You can return a kit within 14 days if it is unopened.</p><p>Nothing in these terms limits any right you have by law that cannot be limited.</p><p class="hint">The remaining sections (delivery, vouchers, refunds and the limits of the service) are still to be added.</p>'],
  cookies:['Cookies','<p>This site only uses browser storage that is needed to keep you signed in. It does not use advertising or analytics cookies.</p>']};
 const page=()=>{const p=PAGES[pg];return `<div class="panel"><button class="s" onclick="pg=null;render()">Back</button><h2 style="margin-top:12px">${p[0]}</h2>${p[1]}<div class="note">Check this wording before launch.</div></div>`};
 
@@ -264,6 +264,7 @@ function cartPage(){
  const ppeOn=CART[0]>0;
  return `<section class="cartp"><div class="wrap">
  <div class="chd"><h1>Your cart</h1><span class="csteps"><b>1</b> Choose kits <i>›</i> <b>2</b> Your details <i>›</i> <b>3</b> Pay securely</span></div>
+<div class="dban"><svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 3.5h13v11h-13zM14.5 7h5l4 4v3.5h-9"/><circle cx="6" cy="16" r="2" fill="#000"/><circle cx="19" cy="16" r="2" fill="#000"/></svg><span id="cdt">${dispatchMsg()}</span></div>
  <div class="cgrid"><div class="ccol">
  <div class="cbox"><h2>1. Choose your kits</h2>${[1,2,3].map(row).join('')}${more?[4,5].map(row).join(''):`<button class="kmore" onclick="CMORE=true;render()">Show 4 and 5 samples ▾</button>`}</div>
  <div class="cbox ppe2"><img src="ppe-pack.svg?v=${BUILD}" alt="A respirator mask, a glove and a hooded coverall" width="180" height="560"><div class="ppe-b"><h3>Protective equipment pack <span>${gbp(PRICE[0])}</span></h3><p>Protective clothing (PPE) keeps dust and fibres off your clothes. A respirator (RPE) stops you breathing in airborne asbestos fibres. Wear both when you take your sample. Not included in the kit.</p><ul><li>Disposable coverall</li><li>FFP3 respirator mask</li><li>Single-use gloves</li></ul></div><button class="pbtn${ppeOn?' on':''}" onclick="cartSet(0,${ppeOn?-1:1})" aria-pressed="${ppeOn}">${ppeOn?'Added ✓':'Add to cart'}</button></div>
@@ -279,7 +280,13 @@ function cartPage(){
  ${u>0?`${q.discount_pence>0?`<div class="srow ok"><span>Voucher ${esc(q.voucher_code)}</span><span>−${gbp(q.discount_pence)}</span></div>`:''}<div class="srow mute"><span>Delivery</span><span>${q.shipping_pence>0?gbp(q.shipping_pence):'Free'}</span></div><div class="srow tot"><span>Total</span><span>${gbp(q.total_pence)}</span></div>`:''}
  ${u>0?`<label class="agree"><input type="checkbox" id="agr" ${AGREE?'checked':''} onchange="AGREE=this.checked;shopMsg=''"><span>I accept the <a href="#" onclick="pg='terms';render();window.scrollTo(0,0);return false">Terms and conditions</a> and understand that I take and handle every sample at my own risk. Sample Trace accepts no liability for collecting, handling or disturbing materials that may contain asbestos.</span></label>`:''}
  <button class="paybig" id="paybtn" onclick="${u>0?'checkoutWeb()':"shopMsg='Choose at least one kit to continue.';render()"}" ${busy?'disabled':''}>${u>0?(q.total_pence>0?'Pay '+gbp(q.total_pence):'Place order'):'Choose a kit'}</button>
- <div class="err">${esc(shopMsg)}</div><p class="snote">Secure payment by Stripe<br>UK delivery only · Free postage to our lab</p></aside></div></div></section>`}
+ <div class="err">${esc(shopMsg)}</div><div class="pm"><h3>Payment methods</h3><div class="pmr"><span>Visa</span><span>Mastercard</span><span>American Express</span><span>Apple Pay</span><span>Google Pay</span></div><p>Secure card checkout powered by Stripe</p></div>
+ <ul class="perks"><li>1st class postage to you, UK delivery only</li><li>Free postage to our lab</li><li>14-day returns on unopened kits</li></ul></aside></div></div></section>`}
+const CUTOFF_H=14; /* orders placed before this hour (UK time), Monday to Friday, are posted the same day */
+function dispatchMsg(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'long',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date()).map(x=>[x.type,x.value])),h=+p.hour%24,m=+p.minute,wd=p.weekday,work=!['Saturday','Sunday'].includes(wd);
+ if(work&&h<CUTOFF_H){const t=(CUTOFF_H-h)*60-m,hh=Math.floor(t/60),mm=t%60;return `Order within <b class="gr">${hh}hr${hh===1?'':'s'} ${mm}min${mm===1?'':'s'}</b> and we’ll post your kit <b class="gr">today</b> by 1st class.`}
+ const nxt={Monday:'tomorrow',Tuesday:'tomorrow',Wednesday:'tomorrow',Thursday:'tomorrow'}[wd];return `Order now and we’ll post your kit by 1st class <b class="gr">${work&&nxt?nxt:'on Monday'}</b>.`}
+setInterval(()=>{const e=document.getElementById('cdt');if(e)e.innerHTML=dispatchMsg()},20000);
 function applyVoucher(){VBAD='';shopMsg='';requote(true)}
 async function checkoutWeb(){
  const d=DEL;shopMsg='';
