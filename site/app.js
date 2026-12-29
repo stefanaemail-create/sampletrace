@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=71,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=72,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -126,19 +126,20 @@ function drawQR(){document.querySelectorAll('.qr').forEach(e=>{try{const q=qrcod
 
 /* ---------- customer dashboard ---------- */
 const n=(f)=>CK.filter(f).length;
-function chipOf(k){const m={unsold:['Needs registering','warn'],awaiting_payment:['Awaiting payment','warn'],registered:['Registered','grey'],received:['At the lab','blue'],analysis:['Being tested','blue'],ready:['Results ready','ok'],problem:['Replacement on its way','warn'],refunded:['Refunded','grey']}[k.status]||[LBL[k.status]||k.status,'grey'];return `<span class="cchip ${m[1]}">${m[0]}</span>`}
+const unsent=k=>k.status==='unsold'&&CORD.some(o=>o.id===k.order_id&&o.status==='paid');
+function chipOf(k){if(unsent(k))return '<span class="cchip grey">Being prepared</span>';const m={unsold:['Needs registering','warn'],awaiting_payment:['Awaiting payment','warn'],registered:['Registered','grey'],received:['At the lab','blue'],analysis:['Being tested','blue'],ready:['Results ready','ok'],problem:['Replacement on its way','warn'],refunded:['Refunded','grey']}[k.status]||[LBL[k.status]||k.status,'grey'];return `<span class="cchip ${m[1]}">${m[0]}</span>`}
 function barOf(k){const n={unsold:0,awaiting_payment:0,registered:1,received:2,analysis:3,ready:4,problem:4,refunded:0}[k.status]||0;
  return `<div class="cbar" aria-hidden="true">${[1,2,3,4].map(i=>`<i class="${i<=n?(k.status==='ready'&&i===4?'g':'d'):(k.status==='analysis'&&i===3?'y':'')}"></i>`).join('')}</div><div class="cbl"><span>Registered</span><span>At the lab</span><span>Tested</span><span>Results</span></div>`}
 function kitCard(k){
- const msg={unsold:'This kit has arrived. Register it so we know where each sample was taken.',awaiting_payment:'This kit is waiting for payment before it can be registered.',registered:'Follow the leaflet in your kit, collect your samples and post them to the lab. Postage is free.',received:'The lab has your '+(k.size>1?'samples':'sample')+'. Results appear here 24 hours after '+(k.size>1?'they':'it')+' arrived.',analysis:'The lab is testing your '+(k.size>1?'samples':'sample')+' now.',ready:'Your results are ready to view and download.',problem:'We couldn’t test your samples. A free replacement kit is on its way.',refunded:'This kit has been refunded, so it can no longer be registered or tested.'}[k.status]||'';
- const btn=k.status==='unsold'?`<button class="cbtn y" onclick="regKit(${A(k.code)})">Register this kit</button>`:k.status==='awaiting_payment'?`<button class="cbtn y" onclick="payNow(${A(k.code)})">Pay now</button>`:k.status==='ready'?`<button class="cbtn g" onclick="view=${A(k.code)};render()">View results</button>`:`<button class="cbtn" onclick="view=${A(k.code)};render()">${k.status==='registered'?'See your next steps':'View kit'}</button>`;
+ const msg={unsold:unsent(k)?'We are preparing your kit. We will email you when it has been posted. You can register it once it arrives.':'This kit has arrived. Register it so we know where each sample was taken.',awaiting_payment:'This kit is waiting for payment before it can be registered.',registered:'Follow the leaflet in your kit, collect your samples and post them to the lab. Postage is free.',received:'The lab has your '+(k.size>1?'samples':'sample')+'. Results appear here 24 hours after '+(k.size>1?'they':'it')+' arrived.',analysis:'The lab is testing your '+(k.size>1?'samples':'sample')+' now.',ready:'Your results are ready to view and download.',problem:'We couldn’t test your samples. A free replacement kit is on its way.',refunded:'This kit has been refunded, so it can no longer be registered or tested.'}[k.status]||'';
+ const btn=unsent(k)?'':k.status==='unsold'?`<button class="cbtn y" onclick="regKit(${A(k.code)})">Register this kit</button>`:k.status==='awaiting_payment'?`<button class="cbtn y" onclick="payNow(${A(k.code)})">Pay now</button>`:k.status==='ready'?`<button class="cbtn g" onclick="view=${A(k.code)};render()">View results</button>`:`<button class="cbtn" onclick="view=${A(k.code)};render()">${k.status==='registered'?'See your next steps':'View kit'}</button>`;
  const when='';
  return `<article class="kcard"><div class="kh"><span class="code">${esc(k.code)}</span>${chipOf(k)}</div><div class="km">${k.size}-sample kit${when}</div>${barOf(k)}<p class="kmsg">${msg}</p>${btn}</article>`}
 function customer(){
  const v=view&&CK.find(k=>k.code===view);if(v)return detail(v);
  const first=(PROFILE.full_name||'').split(' ')[0],ready=CK.filter(k=>k.status==='ready');
  const ord={unsold:0,awaiting_payment:1,registered:2,received:3,analysis:3,problem:3,ready:4,refunded:5},mine=[...CK].sort((a,b)=>(ord[a.status]??9)-(ord[b.status]??9));
- const need=CK.filter(k=>k.status==='unsold').length;
+ const need=CK.filter(k=>k.status==='unsold'&&!unsent(k)).length;
  const tabs=[['kits','My kits',CK.length],...(CORD.length?[['orders','Orders',CORD.length]]:[]),['results','Results',ready.length]];if(ctab==='orders'&&!CORD.length)ctab='kits';
  const nextBox=draft?regForm():`<section class="cnext"><div class="cnt1"><div class="ceye">YOUR NEXT STEP</div><h2>${need?'Register the kit that has arrived':'Register a kit'}</h2><p>Scan the QR code on the kit label, or type the code in. It takes a minute and tells the lab where each sample comes from.</p></div><div class="cfm"><label for="c">Kit code</label><div class="crow"><input id="c" value="${esc(QCODE)}" placeholder="e.g. WZY-BGM" autocapitalize="characters" autocomplete="off" onkeydown="if(event.key==='Enter')check()"><button class="cgo" onclick="check()">Register</button></div><div class="err">${esc(msg)}</div></div></section>`;
  let body;
@@ -165,7 +166,7 @@ function orderCard(o){
  <dl class="kv"><dt>Total</dt><dd>${gbp(o.total_pence)}${o.discount_pence>0?` (voucher ${esc(o.voucher_code)} saved ${gbp(o.discount_pence)})`:''}</dd></dl>
  ${orderKits(o)}${o.status==='dispatched'?'<p class="hint">Your kit is on its way. When it arrives, register it so we know where each sample was taken.</p>':'<p class="hint">We’ll email you as soon as it’s dispatched.</p>'}</div>`}
 function orderKits(o){const L=CK.filter(k=>k.order_id===o.id);if(!L.length)return '';
- return `<div class="scroll"><table><tr><th>Kit code</th><th>Samples</th><th>Status</th><th></th></tr>${L.map(k=>`<tr><td class="code">${esc(k.code)}</td><td>${k.size}</td><td>${k.status==='unsold'?'<span class="tag warn">Needs registering</span>':tag(k)}</td><td>${k.status==='unsold'?`<button class="p" style="margin:0" onclick="regKit(${A(k.code)})">Register kit</button>`:`<button class="s" onclick="view=${A(k.code)};render()">Open</button>`}</td></tr>`).join('')}</table></div>`}
+ return `<div class="scroll"><table><tr><th>Kit code</th><th>Samples</th><th>Status</th><th></th></tr>${L.map(k=>`<tr><td class="code">${esc(k.code)}</td><td>${k.size}</td><td>${unsent(k)?'<span class="tag">Being prepared</span>':k.status==='unsold'?'<span class="tag warn">Needs registering</span>':tag(k)}</td><td>${k.status==='unsold'&&!unsent(k)?`<button class="p" style="margin:0" onclick="regKit(${A(k.code)})">Register kit</button>`:`<button class="s" onclick="view=${A(k.code)};render()">Open</button>`}</td></tr>`).join('')}</table></div>`}
 
 /* register */
 function regStart(){return `<div class="panel"><h2>Register a kit</h2><p class="sub">Scan the QR code on your kit label, or type the code in.</p><label for="c">Kit code</label><input id="c" value="${esc(QCODE)}" placeholder="e.g. 1A4-4GE" autocapitalize="characters" autocomplete="off" onkeydown="if(event.key==='Enter')check()"><button class="p" onclick="check()">Continue</button><div class="err">${esc(msg)}</div></div>`}
