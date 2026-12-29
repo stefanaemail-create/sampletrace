@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=77,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=78,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -280,7 +280,7 @@ function cartPage(){
  ${u>0?`${q.discount_pence>0?`<div class="srow ok"><span>Voucher ${esc(q.voucher_code)}</span><span>−${gbp(q.discount_pence)}</span></div>`:''}<div class="srow mute"><span>Delivery</span><span>${q.shipping_pence>0?gbp(q.shipping_pence):'Free'}</span></div><div class="srow tot"><span>Total</span><span>${gbp(q.total_pence)}</span></div>`:''}
  ${u>0?`<label class="agree"><input type="checkbox" id="agr" ${AGREE?'checked':''} onchange="AGREE=this.checked;shopMsg=''"><span>I accept the <a href="#" onclick="pg='terms';render();window.scrollTo(0,0);return false">Terms and conditions</a> and understand that I take and handle every sample at my own risk. Sample Trace accepts no liability for collecting, handling or disturbing materials that may contain asbestos.</span></label>`:''}
  <button class="paybig" id="paybtn" onclick="${u>0?'checkoutWeb()':"shopMsg='Choose at least one kit to continue.';render()"}" ${busy?'disabled':''}>${u>0?(q.total_pence>0?'Pay '+gbp(q.total_pence):'Place order'):'Choose a kit'}</button>
- <div class="err">${esc(shopMsg)}</div><div class="pm"><h3>Payment methods</h3><div class="pmr"><span>Visa</span><span>Mastercard</span><span>American Express</span><span>Apple Pay</span><span>Google Pay</span></div><p>Secure card checkout powered by Stripe</p></div>
+ <div class="err">${esc(shopMsg)}</div><div class="pm"><h3>Payment methods</h3><div class="pmr"><span>Visa</span><span>Mastercard</span><span>American Express</span><span>Apple Pay</span><span>Google Pay</span><span>Klarna</span><span>Revolut Pay</span></div><p>Secure card checkout powered by Stripe</p></div>
  <ul class="perks"><li>1st class postage to you, UK delivery only</li><li>Free postage to our lab</li><li>14-day returns on unopened kits</li></ul></aside></div></div></section>`}
 const CUTOFF_H=14; /* orders placed before this hour (UK time), Monday to Friday, are posted the same day */
 function dispatchMsg(){const D=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'long',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date()).map(x=>[x.type,x.value])),now=(+p.hour%24)*60+(+p.minute),wd=D.indexOf(p.weekday);
