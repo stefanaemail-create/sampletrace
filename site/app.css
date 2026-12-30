@@ -433,9 +433,29 @@ header{background:#20252B;color:#fff;border-bottom:0;box-shadow:none}
 .agree{display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;font-size:13.5px;line-height:1.45;color:#3a4047;cursor:pointer}.agree input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:#20252B}.agree a{color:#20252B;font-weight:700}
 
 /* build 76: dispatch countdown, payment methods, perks */
-.dban{display:flex;align-items:center;gap:14px;background:#000;color:#fff;border-radius:14px;padding:16px 20px;margin:0 0 18px;font-size:16px;line-height:1.4}.dban svg{flex:none}.dban .gr{color:#3DDC97}
+
 .pm{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line)}.pm h3{margin:0 0 10px;font-size:15px}.pmr{display:flex;flex-wrap:wrap;gap:8px}.pmr span{border:1px solid #D5D8DC;border-radius:8px;padding:6px 11px;font-size:13px;font-weight:700;color:#20252B;background:#fff}.pm p{margin:10px 0 0;font-size:13px;color:#5d6670}
 .perks{list-style:none;margin:14px 0 0;padding:0;font-size:13px;color:#3a4047}.perks li{padding:4px 0 4px 22px;position:relative}.perks li:before{content:"✓";position:absolute;left:0;color:#1E6B40;font-weight:800}
 
 /* build 80: payment method icons */
 .pmi{display:flex;flex-wrap:wrap;gap:6px}.pmi img{height:28px;width:auto;display:block}
+
+/* build 83: delivery banner with speed van */
+.dban{position:relative;overflow:hidden;display:flex;align-items:center;gap:18px;background:#20252B;color:#fff;border-radius:16px;padding:18px 24px;margin:0 0 18px}
+.dh{font-size:19px;line-height:1.35}.dh .yl{color:#FFE14A}.ds{font-size:14px;color:#C9CDD2}
+.dcl{margin-left:auto;text-align:right}.dow{font-size:12px;letter-spacing:.1em;font-weight:700;color:#C9CDD2;margin-bottom:5px}
+.dgs{display:flex;gap:7px;align-items:flex-start}.dgs>div{text-align:center}
+.dg{display:block;background:#0E1114;border-radius:10px;padding:4px 12px;font-size:32px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.dgs i{font-style:normal;font-size:11px;letter-spacing:.12em;font-weight:700;color:#9aa1a8}
+.dco{font-size:32px;color:#FFE14A;line-height:1.3;animation:dfl 1s step-end infinite}
+@keyframes dfl{0%{opacity:1}50%{opacity:.12}}
+.dvan{position:absolute;top:50%;left:-150px;transform:translateY(-50%);z-index:5;pointer-events:none;line-height:0;filter:drop-shadow(0 0 2px rgba(255,255,255,.9)) drop-shadow(0 2px 3px rgba(0,0,0,.5));animation:dvr 8s linear infinite}
+@keyframes dvr{0%{left:-150px}100%{left:calc(100% + 20px)}}
+.vn{transform-origin:70% 100%;animation:dln .5s ease-in-out infinite}
+@keyframes dln{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(-3.5deg) translateY(-1px)}}
+.vst{animation:dst .25s linear infinite}
+@keyframes dst{0%{transform:translateX(0);opacity:1}100%{transform:translateX(-6px);opacity:.3}}
+.whl{transform-box:fill-box;transform-origin:center;animation:dsp .45s linear infinite}
+@keyframes dsp{to{transform:rotate(360deg)}}
+@media (max-width:560px){.dh{font-size:16px}.dg{font-size:26px;padding:3px 9px}}
+@media (prefers-reduced-motion:reduce){.dvan{animation:none;left:16px}.vn,.vst,.whl,.dco{animation:none}}

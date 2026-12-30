@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=82,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=83,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -264,7 +264,7 @@ function cartPage(){
  const ppeOn=CART[0]>0;
  return `<section class="cartp"><div class="wrap">
  <div class="chd"><h1>Your cart</h1><span class="csteps"><b>1</b> Choose kits <i>›</i> <b>2</b> Your details <i>›</i> <b>3</b> Pay securely</span></div>
-<div class="dban"><svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 3.5h13v11h-13zM14.5 7h5l4 4v3.5h-9"/><circle cx="6" cy="16" r="2" fill="#000"/><circle cx="19" cy="16" r="2" fill="#000"/></svg><span id="cdt">${dispatchMsg()}</span></div>
+${banHtml()}
  <div class="cgrid"><div class="ccol">
  <div class="cbox"><h2>1. Choose your kits</h2>${[1,2,3].map(row).join('')}${more?[4,5].map(row).join(''):`<button class="kmore" onclick="CMORE=true;render()">Show 4 and 5 samples ▾</button>`}</div>
  <div class="cbox ppe2"><img src="ppe-pack.svg?v=${BUILD}" alt="A respirator mask, a glove and a hooded coverall" width="180" height="560"><div class="ppe-b"><h3>Protective equipment pack <span>${gbp(PRICE[0])}</span></h3><p>Protective clothing (PPE) keeps dust and fibres off your clothes. A respirator (RPE) stops you breathing in airborne asbestos fibres. Wear both when you take your sample. Not included in the kit.</p><ul><li>Disposable coverall</li><li>FFP3 respirator mask</li><li>Single-use gloves</li></ul></div><button class="pbtn${ppeOn?' on':''}" onclick="cartSet(0,${ppeOn?-1:1})" aria-pressed="${ppeOn}">${ppeOn?'Added ✓':'Add to cart'}</button></div>
@@ -282,12 +282,12 @@ function cartPage(){
  <button class="paybig" id="paybtn" onclick="${u>0?'checkoutWeb()':"shopMsg='Choose at least one kit to continue.';render()"}" ${busy?'disabled':''}>${u>0?(q.total_pence>0?'Pay '+gbp(q.total_pence):'Place order'):'Choose a kit'}</button>
  <div class="err">${esc(shopMsg)}</div><div class="pm"><h3>Payment methods</h3><div class="pmi"><img src="/pay/visa.png" alt="Visa"><img src="/pay/mastercard.png" alt="Mastercard"><img src="/pay/amex.png" alt="American Express"><img src="/pay/apple.png" alt="Apple Pay"><img src="/pay/klarna.png" alt="Klarna"><img src="/pay/revolut.png" alt="Revolut Pay"></div><p>Secure card checkout powered by Stripe</p></div>
  <ul class="perks"><li>1st class postage to you, UK delivery only</li><li>Free postage to our lab</li><li>14-day returns on unopened kits</li></ul></aside></div></div></section>`}
-const CUTOFF_H=14; /* orders placed before this hour (UK time), Monday to Friday, are posted the same day */
-function dispatchMsg(){const D=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'long',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date()).map(x=>[x.type,x.value])),now=(+p.hour%24)*60+(+p.minute),wd=D.indexOf(p.weekday);
- let off=0,left;if(wd<=4&&now<CUTOFF_H*60)left=CUTOFF_H*60-now;else{off=1;while((wd+off)%7>4)off++;left=off*1440-now+CUTOFF_H*60}
- const post=(wd+off)%7;let dl=1;while((post+dl)%7>4)dl++;const day=D[(post+dl)%7],hh=Math.floor(left/60),mm=left%60;
- return `Receive by <b class="gr">${day}</b> with 1st class postage. Order within <b class="gr">${hh}hr${hh===1?'':'s'} ${mm}min${mm===1?'':'s'}</b>.`}
-setInterval(()=>{const e=document.getElementById('cdt');if(e)e.innerHTML=dispatchMsg()},20000);
+const CUTOFF_H=12; /* orders placed before midday (UK time), any day, go out for next-day delivery */
+function dispatchInfo(){const D=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'long',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date()).map(x=>[x.type,x.value])),now=(+p.hour%24)*60+(+p.minute),wd=D.indexOf(p.weekday),before=now<CUTOFF_H*60,left=before?CUTOFF_H*60-now:1440-now+CUTOFF_H*60,e=before?wd:(wd+1)%7,dl=e<=3?e+1:0,tom=(wd+1)%7,hh=Math.floor(left/60),mm=left%60;
+ return{day:(before&&wd<=3)?'':D[dl],hh:String(hh).padStart(2,'0'),mm:String(mm).padStart(2,'0')}}
+const VAN='<svg class="vn" width="118" height="50" viewBox="-24 0 108 46" fill="none" aria-hidden="true"><g class="vst"><path d="M-22 14H-6M-18 22H-2M-22 30H-8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></g><g stroke="#20252B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="2" y="6" width="48" height="29" rx="4" fill="#FFE14A"/><path d="M10 28L20 13M20 28L30 13M30 28L40 13" stroke-width="3"/><path d="M50 14H63C65 14 66 14.8 67 16L75 25C75.7 25.8 76 26.6 76 27.6V35H50Z" fill="#FFE14A"/><path d="M55 18H62L68.5 25.5H55Z" fill="#fff" stroke-width="1.6"/></g><circle cx="73.5" cy="29.5" r="1.7" fill="#fff"/>'+[16,62].map(c=>`<g class="whl"><circle cx="${c}" cy="37" r="5.5" fill="#20252B"/><circle cx="${c}" cy="37" r="2.5" fill="#fff"/><path d="M${c-4.3} 37H${c+4.3}M${c} 32.7V41.3" stroke="#8D96A0" stroke-width="1"/></g>`).join('')+'</svg>';
+function banHtml(){const d=dispatchInfo();return `<div class="dban"><div class="dtx"><div class="dh">${d.day?`Need it by <b class="yl">${d.day}</b>?`:'Need it <b class="yl">tomorrow</b>?'}</div><div class="ds">Sent with Royal Mail 1st class</div></div><div class="dcl"><div class="dow">ORDER WITHIN</div><div class="dgs"><div><span class="dg" id="cdh">${d.hh}</span><i>HRS</i></div><b class="dco">:</b><div><span class="dg" id="cdm">${d.mm}</span><i>MINS</i></div></div></div><span class="dvan">${VAN}</span></div>`}
+setInterval(()=>{const h=document.getElementById('cdh'),m=document.getElementById('cdm');if(h&&m){const d=dispatchInfo();h.textContent=d.hh;m.textContent=d.mm}},15000);
 function applyVoucher(){VBAD='';shopMsg='';requote(true)}
 async function checkoutWeb(){
  const d=DEL;shopMsg='';
