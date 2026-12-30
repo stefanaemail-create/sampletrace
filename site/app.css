@@ -459,3 +459,5 @@ header{background:#20252B;color:#fff;border-bottom:0;box-shadow:none}
 @keyframes dsp{to{transform:rotate(360deg)}}
 @media (max-width:560px){.dh{font-size:16px}.dg{font-size:26px;padding:3px 9px}}
 @media (prefers-reduced-motion:reduce){.dvan{animation:none;left:16px}.vn,.vst,.whl,.dco{animation:none}}
+
+.kit-col .dban{margin:0;padding:16px 18px;gap:12px}.kit-col .dh{font-size:17px}.kit-col .dg{font-size:26px;padding:3px 10px}.kit-col .dco{font-size:26px}
