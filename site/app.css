@@ -461,3 +461,8 @@ header{background:#20252B;color:#fff;border-bottom:0;box-shadow:none}
 @media (prefers-reduced-motion:reduce){.dvan{animation:none;left:16px}.vn,.vst,.whl,.dco{animation:none}}
 
 .kit-col .dban{margin:0;padding:16px 18px;gap:12px}.kit-col .dh{font-size:17px}.kit-col .dg{font-size:26px;padding:3px 10px}.kit-col .dco{font-size:26px}
+
+/* build 85: slimmer banner */
+.dban{padding:10px 20px;gap:14px}.dh{font-size:18px;line-height:1.25}.ds{font-size:15px;font-weight:700;color:#C9CDD2;margin-top:2px}
+.dg{font-size:26px;padding:2px 10px}.dco{font-size:26px;line-height:1.35}.dgs i{font-size:10px}
+.kit-col .dban{padding:10px 16px}.kit-col .dh{font-size:16px}.kit-col .dg{font-size:24px;padding:2px 9px}.kit-col .dco{font-size:24px}
