@@ -439,3 +439,11 @@ header{background:#20252B;color:#fff;border-bottom:0;box-shadow:none}
 
 /* build 80: payment method icons */
 .pmi{display:flex;flex-wrap:wrap;gap:6px}.pmi img{height:28px;width:auto;display:block}
+
+/* build 81: truck drives left to right along the banner */
+.dban{position:relative;overflow:hidden;display:block;padding:16px 22px 42px}
+.dlane{position:absolute;left:0;right:0;bottom:10px;height:26px}
+.dlane:before{content:"";position:absolute;left:22px;right:22px;bottom:2px;border-top:2px dashed #3a4047}
+.dtruck{position:absolute;bottom:5px;left:-34px;animation:drive 5s linear infinite}
+@keyframes drive{0%{left:-34px;opacity:0}8%{opacity:1}92%{opacity:1}100%{left:calc(100% + 4px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.dtruck{animation:none;left:22px;opacity:1}}

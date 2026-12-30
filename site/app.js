@@ -1,6 +1,6 @@
 /* Sample Trace – main site: sign-in, customer dashboard, shop, registration, lab. Admin screens are in admin.js. */
 const SB_URL='https://kqixujrtmhnsnaqyxnrm.supabase.co',SB_KEY='sb_publishable_aLmy3N9YNRqSWYUhZcPaig_LccGsCd3';
-const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=80,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
+const SITE='sampletrace.co.uk',FN='clever-processor',BUILD=81,VERSION='1.'+Math.floor(BUILD/10)+'.'+BUILD%10;
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),qp=new URLSearchParams(location.search);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -264,7 +264,7 @@ function cartPage(){
  const ppeOn=CART[0]>0;
  return `<section class="cartp"><div class="wrap">
  <div class="chd"><h1>Your cart</h1><span class="csteps"><b>1</b> Choose kits <i>›</i> <b>2</b> Your details <i>›</i> <b>3</b> Pay securely</span></div>
-<div class="dban"><svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 3.5h13v11h-13zM14.5 7h5l4 4v3.5h-9"/><circle cx="6" cy="16" r="2" fill="#000"/><circle cx="19" cy="16" r="2" fill="#000"/></svg><span id="cdt">${dispatchMsg()}</span></div>
+<div class="dban"><span id="cdt">${dispatchMsg()}</span><div class="dlane" aria-hidden="true"><svg class="dtruck" width="30" height="23" viewBox="0 0 26 20" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 3.5h13v11h-13zM14.5 7h5l4 4v3.5h-9"/><circle cx="6" cy="16" r="2" fill="#000"/><circle cx="19" cy="16" r="2" fill="#000"/></svg></div></div>
  <div class="cgrid"><div class="ccol">
  <div class="cbox"><h2>1. Choose your kits</h2>${[1,2,3].map(row).join('')}${more?[4,5].map(row).join(''):`<button class="kmore" onclick="CMORE=true;render()">Show 4 and 5 samples ▾</button>`}</div>
  <div class="cbox ppe2"><img src="ppe-pack.svg?v=${BUILD}" alt="A respirator mask, a glove and a hooded coverall" width="180" height="560"><div class="ppe-b"><h3>Protective equipment pack <span>${gbp(PRICE[0])}</span></h3><p>Protective clothing (PPE) keeps dust and fibres off your clothes. A respirator (RPE) stops you breathing in airborne asbestos fibres. Wear both when you take your sample. Not included in the kit.</p><ul><li>Disposable coverall</li><li>FFP3 respirator mask</li><li>Single-use gloves</li></ul></div><button class="pbtn${ppeOn?' on':''}" onclick="cartSet(0,${ppeOn?-1:1})" aria-pressed="${ppeOn}">${ppeOn?'Added ✓':'Add to cart'}</button></div>
