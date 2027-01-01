@@ -466,3 +466,50 @@ header{background:#20252B;color:#fff;border-bottom:0;box-shadow:none}
 .dban{padding:10px 20px;gap:14px}.dh{font-size:18px;line-height:1.25}.ds{font-size:15px;font-weight:700;color:#C9CDD2;margin-top:2px}
 .dg{font-size:26px;padding:2px 10px}.dco{font-size:26px;line-height:1.35}.dgs i{font-size:10px}
 .kit-col .dban{padding:10px 16px}.kit-col .dh{font-size:16px}.kit-col .dg{font-size:24px;padding:2px 9px}.kit-col .dco{font-size:24px}
+
+/* build 87: phone layout */
+.stk,.fpay{display:none}
+@media (max-width:600px){
+ /* home: kit choice straight after the heading */
+ #top>section:first-child>div{flex-direction:column!important;flex-wrap:nowrap!important;gap:14px!important;align-items:stretch!important;padding-top:22px!important;padding-bottom:28px!important}
+ #top>section:first-child>div>div:first-child{display:contents!important}
+ #top>section:first-child>div>div:first-child>*{order:5}
+ #top>section:first-child>div>div:first-child>span{order:1}
+ #top>section:first-child>div>div:first-child>h1{order:2;font-size:33px!important}
+ #top>section:first-child>div>div:first-child>p:nth-of-type(1){order:3;font-size:16px!important}
+ #top>section:first-child>div>.kit-col{order:4;flex:none!important;width:100%;padding:16px!important;border-radius:22px!important}
+ #top>section:first-child a[href="#kits"]{display:none!important}
+ .kit-col h2{font-size:24px!important}
+ .stk{display:block;position:fixed;left:0;right:0;bottom:0;z-index:60;background:#fff;border-top:1px solid #E3E5E8;box-shadow:0 -4px 14px rgba(0,0,0,.1);padding:8px 16px calc(12px + env(safe-area-inset-bottom))}
+ .stk a{display:flex;align-items:center;justify-content:center;min-height:54px;border-radius:999px;background:#FFE14A;color:#20252B;font-weight:800;font-size:17px;text-decoration:none}
+ body:has(.stk) footer{padding-bottom:96px}
+ /* banner: van stands on the left */
+ .dban{padding:8px 12px;gap:10px}
+ .dvan{position:static;order:-1;transform:none;animation:none;filter:none;left:auto}
+ .dvan svg{width:62px;height:auto}.vn,.vst,.whl{animation:none}
+ .dh{font-size:15px}.ds{font-size:13px}
+ .dg{font-size:20px;padding:2px 7px}.dco{font-size:20px}.dgs i{display:none}.dgs{gap:4px;align-items:center}
+ .kit-col .dban{padding:8px 12px}
+ /* menu */
+ .burger{padding:13px 12px;min-width:44px;min-height:44px}
+ #nav.open a{min-height:56px;display:flex;align-items:center;font-size:18px;border-bottom:1px solid #3a4047;border-radius:0}
+ /* cart */
+ .cartp{padding:16px 0 110px}
+ .chd{flex-direction:column;align-items:flex-start;gap:6px}.csteps{font-size:12.5px}
+ .krow{gap:8px;padding:10px 8px}.kn{width:30px;height:30px;font-size:15px}.kt{font-size:15px}.kt b{white-space:nowrap}.kt small{font-size:12px;line-height:1.25}
+ .kp,.kp.px{font-size:22px}
+ .qty{gap:6px}.qty button{width:44px;height:44px;font-size:22px}.kadd{min-height:44px;padding:8px 16px}
+ .krow.on .kp{font-size:22px}
+ .pbtn{min-height:50px}
+ .cbox{padding:14px}
+ .fpay{display:block;position:fixed;left:0;right:0;bottom:0;z-index:60;background:#fff;border-top:1px solid #E3E5E8;box-shadow:0 -4px 14px rgba(0,0,0,.1);padding:8px 16px calc(12px + env(safe-area-inset-bottom))}
+ .fpay button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:54px;margin:0;padding:0 24px;border:0;border-radius:999px;background:#FFE14A;color:#20252B;font-size:17px;font-weight:800;cursor:pointer}
+ .fpay button:disabled{opacity:.6}
+ .agree{font-size:14px}.agree input{width:22px;height:22px}
+ /* customer portal: tabs stay at the bottom */
+ .ctabs{position:fixed;left:0;right:0;bottom:0;z-index:60;background:#fff;border-top:1px solid #E3E5E8;box-shadow:0 -4px 14px rgba(0,0,0,.08);margin:0;padding:8px 8px calc(10px + env(safe-area-inset-bottom));gap:6px;flex-wrap:nowrap;overflow-x:auto}
+ .ctabs>span{display:none}
+ .ctabs .ct,.ctabs .cord{flex:1 0 auto;padding:8px 12px;font-size:14px;border-radius:14px;white-space:nowrap}
+ .ctabs .cord{border:1px solid #20252B;background:#FFE14A;font-weight:800;min-height:44px;color:#20252B;cursor:pointer}
+ body:has(.ctabs) footer{padding-bottom:84px}
+}
